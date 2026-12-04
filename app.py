@@ -1,0 +1,693 @@
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import plotly.graph_objects as go
+import streamlit as st
+
+import auth
+import database as db
+import gamificacao as gam
+
+db.criar_tabelas()
+db.criar_tabela_anotacoes()
+db.criar_colunas_prazo()
+db.criar_tabela_recorrentes()
+st.set_page_config(page_title="Minha Evolução", page_icon="🔥", layout="wide")
+
+# ---------------- LOGIN E CADASTRO ----------------
+if "usuario_id" not in st.session_state:
+    st.markdown(
+        """
+        <style>
+        .stApp { background: #0D0D0D; color: #F5F5F5; }
+        header[data-testid="stHeader"] { background: transparent; }
+        .stApp label, .stApp p, .stApp h2 { color: #F5F5F5; }
+        .stApp input { background: #161616 !important; color: #F5F5F5 !important; }
+        div[data-baseweb="input"] { background: #161616 !important;
+                                    border-color: #262626 !important; }
+        button[data-testid="stBaseButton-primaryFormSubmit"] {
+            background: #E86C24; border: none; color: #0D0D0D; font-weight: 600; }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+    _, centro, _ = st.columns([1, 1.6, 1])
+    with centro:
+        st.markdown("## 🔥 Minha Evolução")
+        aba_entrar, aba_criar = st.tabs(["Entrar", "Criar conta"])
+
+        with aba_entrar:
+            with st.form("form_login"):
+                login = st.text_input("Usuário")
+                senha = st.text_input("Senha", type="password")
+                if st.form_submit_button("Entrar", type="primary"):
+                    u = db.buscar_usuario(login.strip().lower())
+                    if u and auth.verificar_senha(senha, u["senha_hash"]):
+                        st.session_state["usuario_id"] = u["id"]
+                        st.rerun()
+                    else:
+                        st.error("Usuário ou senha incorretos.")
+
+        with aba_criar:
+            with st.form("form_cadastro"):
+                novo_login = st.text_input("Usuário (letras minúsculas, números e _)")
+                nome_exibicao = st.text_input("Como quer ser chamado?")
+                senha1 = st.text_input("Senha", type="password")
+                senha2 = st.text_input("Repita a senha", type="password")
+                if st.form_submit_button("Criar conta", type="primary"):
+                    novo_login = novo_login.strip().lower()
+                    erro = auth.validar_cadastro(novo_login, senha1, senha2)
+                    if erro:
+                        st.error(erro)
+                    elif db.buscar_usuario(novo_login):
+                        st.error("Esse usuário já existe.")
+                    else:
+                        primeiro = db.contar_usuarios() == 0
+                        novo_id = db.criar_usuario(novo_login, auth.gerar_hash(senha1))
+                        st.session_state["usuario_id"] = novo_id
+                        if primeiro:
+                            db.adotar_dados_antigos(novo_id)  # herda seus dados atuais
+                        db.salvar_config("nome_usuario",
+                                         nome_exibicao.strip() or novo_login)
+                        st.rerun()
+    st.stop()  # sem login, nada abaixo é executado
+
+# ---------------- TEMAS E CONFIGURAÇÃO ----------------
+TEMAS = {
+    "Caverna": {"bg": "#0D0D0D", "card": "#161616", "borda": "#262626"},
+    "Grafite": {"bg": "#17181B", "card": "#202226", "borda": "#31343A"},
+}
+VISUAL_PADRAO = {
+    "cor_destaque": "#E86C24", "tema": "Caverna",
+    "notas_colunas": "1",       # 1 ou 2 colunas
+    "notas_ordem": "recentes",  # recentes ou antigas
+    "notas_agrupar": "sim",     # agrupar por data (só com 1 coluna)
+}
+
+cfg = {**gam.PADRAO, **VISUAL_PADRAO, **db.obter_config()}
+tema = TEMAS.get(cfg["tema"], TEMAS["Caverna"])
+cor = cfg["cor_destaque"]
+
+hoje_d = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+hoje = hoje_d.isoformat()
+ORDEM_PRIORIDADE = {"alta": 0, "média": 1, "baixa": 2}
+DIAS_SEMANA = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
+
+
+def hex_rgba(hex_cor, alfa):
+    h = hex_cor.lstrip("#")
+    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    return f"rgba({r},{g},{b},{alfa})"
+
+
+# ---------------- ESTILO (CSS) ----------------
+CSS = """
+<style>
+.stApp { background: %BG%; color: #F5F5F5; }
+header[data-testid="stHeader"] { background: transparent; }
+footer { visibility: hidden; }
+.block-container { max-width: 1000px; padding-top: 2.2rem; padding-bottom: 3rem; }
+h1, h2, h3, p, span, label, div { font-family: "Inter", "Segoe UI", sans-serif; }
+
+/* Barra lateral */
+section[data-testid="stSidebar"] {
+    background: %CARD%; border-right: 1px solid %BORDA%;
+}
+.avatar {
+    width: 54px; height: 54px; border-radius: 50%; background: %BG%;
+    border: 1px solid %BORDA%; color: %COR%; font-weight: 700; font-size: 1.3rem;
+    display: flex; align-items: center; justify-content: center; margin: 0.5rem 0 0.6rem 0;
+}
+.handle { color: #A0A0A0; font-size: 0.8rem; letter-spacing: 0.12em; margin-bottom: 1.6rem; }
+.nav-ativo {
+    background: %BG%; border: 1px solid %BORDA%; border-left: 3px solid %COR%;
+    border-radius: 10px; padding: 0.6rem 0.9rem; color: #F5F5F5; font-size: 0.95rem;
+}
+/* Menu lateral */
+[class*="st-key-nav_"] button {
+    background: transparent; border: 1px solid transparent; color: #A0A0A0;
+    border-radius: 10px; justify-content: flex-start; padding: 0.55rem 0.9rem;
+}
+[class*="st-key-nav_"] button:hover { color: #F5F5F5; border-color: %BORDA%; }
+[class*="st-key-navon_"] button {
+    background: %BG%; border: 1px solid %BORDA%; border-left: 3px solid %COR%;
+    color: #F5F5F5; border-radius: 10px; justify-content: flex-start;
+    padding: 0.55rem 0.9rem;
+}
+/* Cartões */
+.card, [class*="st-key-card_"] {
+    background: %CARD%; border: 1px solid %BORDA%; border-radius: 16px;
+    padding: 1.4rem 1.6rem; margin-bottom: 1.2rem;
+}
+.titulo-card { color: #A0A0A0; font-size: 0.78rem; letter-spacing: 0.14em;
+               text-transform: uppercase; margin-bottom: 0.9rem; }
+
+/* Topo: XP, nível, streak */
+.topo { display: flex; align-items: center; gap: 1.4rem; }
+.barra-wrap { flex: 1; }
+.barra-info { display: flex; justify-content: space-between; color: #A0A0A0;
+              font-size: 0.8rem; margin-bottom: 0.45rem; }
+.trilho { height: 10px; background: %BG%; border: 1px solid %BORDA%;
+          border-radius: 999px; overflow: hidden; }
+.preenche { height: 100%; background: %COR%; border-radius: 999px; }
+.nivel { font-size: 1.15rem; font-weight: 700; color: #F5F5F5; white-space: nowrap; }
+.streak { font-size: 1.05rem; color: %COR%; font-weight: 600; white-space: nowrap; }
+
+/* Tarefas */
+.tarefa { color: #F5F5F5; font-size: 1rem; }
+.tarefa-feita { color: #A0A0A0; text-decoration: line-through; font-size: 1rem; }
+.xp-tag { background: %BG%; border: 1px solid %BORDA%; color: %COR%;
+          border-radius: 999px; padding: 2px 10px; font-size: 0.75rem; white-space: nowrap; }
+
+/* Checkbox quadrado arredondado (feito com botão) */
+[class*="st-key-chk_"] button {
+    width: 28px; height: 28px; min-height: 28px; padding: 0;
+    border-radius: 8px; background: transparent; border: 2px solid #3A3A3A; color: transparent;
+}
+[class*="st-key-chk_"] button:hover { border-color: %COR%; background: %COR_SUAVE%; }
+[class*="st-key-ok_"] button, [class*="st-key-ok_"] button:disabled {
+    width: 28px; height: 28px; min-height: 28px; padding: 0; border-radius: 8px;
+    background: %COR%; border: 2px solid %COR%; color: %BG%; opacity: 1; font-weight: 700;
+}
+
+/* Botões principais */
+button[kind="primary"], button[data-testid="stBaseButton-primary"] {
+    background: %COR%; border: none; color: #0D0D0D; font-weight: 600; border-radius: 10px;
+}
+button[kind="primary"]:hover, button[data-testid="stBaseButton-primary"]:hover {
+    background: %COR%; filter: brightness(1.12); color: #0D0D0D;
+}
+button[kind="secondary"], button[data-testid="stBaseButton-secondary"] {
+    background: transparent; border: 1px solid %BORDA%; color: #F5F5F5; border-radius: 10px;
+}
+
+/* Campos de texto */
+textarea, input { background: %BG% !important; color: #F5F5F5 !important;
+                  border-radius: 10px !important; }
+div[data-baseweb="textarea"], div[data-baseweb="input"], div[data-baseweb="select"] > div {
+    background: %BG% !important; border-color: %BORDA% !important; border-radius: 10px !important;
+}
+</style>
+"""
+CSS = (
+    CSS.replace("%BG%", tema["bg"]).replace("%CARD%", tema["card"])
+    .replace("%BORDA%", tema["borda"]).replace("%COR_SUAVE%", hex_rgba(cor, 0.15))
+    .replace("%COR%", cor)
+)
+st.markdown(CSS, unsafe_allow_html=True)
+
+
+# ---------------- FUNÇÕES AUXILIARES ----------------
+def xp_da_tarefa(esforco):
+    chave = {"fácil": "xp_facil", "médio": "xp_medio", "difícil": "xp_dificil"}[esforco]
+    return int(cfg[chave])
+
+
+def concluir(tarefa_id, esforco):
+    """Roda quando você clica no quadradinho."""
+    db.concluir_tarefa(tarefa_id, hoje)
+    st.session_state["msg"] = f"+{xp_da_tarefa(esforco)} XP! Bom trabalho 🔥"
+
+
+def objetivo_padrao():
+    """Metas rápidas ficam num objetivo 'Metas do dia' (criado sozinho)."""
+    db.adicionar_area("Geral", "📌")
+    area = next(a for a in db.listar_areas() if a["nome"] == "Geral")
+
+    def achar():
+        return next(
+            (o for o in db.listar_objetivos()
+             if o["area_id"] == area["id"] and o["titulo"] == "Metas do dia"),
+            None,
+        )
+
+    if not achar():
+        db.adicionar_objetivo(area["id"], "Metas do dia", "", "")
+    return achar()["id"]
+
+
+@st.dialog("Nova meta")
+def dialogo_nova_meta():
+    titulo = st.text_input("O que você quer cumprir?")
+    esforco = st.selectbox(
+        "Esforço", ["fácil", "médio", "difícil"], index=1,
+        format_func=lambda e: f"{e} (+{xp_da_tarefa(e)} XP)",
+    )
+    com_prazo = st.checkbox("Definir prazo", value=True)
+    prazo = st.date_input(
+        "Prazo final", value=hoje_d, min_value=hoje_d,
+        disabled=not com_prazo, format="DD/MM/YYYY",
+    )
+    if com_prazo:
+        st.caption(
+            f"Se não concluir até {prazo.strftime('%d/%m/%Y')}, "
+            f"você perde {xp_da_tarefa(esforco)} XP."
+        )
+    else:
+        st.caption("Sem prazo: a meta fica na lista até você concluir.")
+
+    if st.button("Adicionar", type="primary") and titulo.strip():
+        db.adicionar_tarefa(
+            objetivo_padrao(), titulo.strip(), esforco, "média",
+            str(prazo) if com_prazo else None,
+        )
+        st.rerun()
+
+if "msg" in st.session_state:
+    st.toast(st.session_state.pop("msg"))
+
+
+# ---------------- ESTATÍSTICAS ----------------
+# Rotinas: cria a meta de hoje para cada rotina que vale hoje
+for r in db.recorrentes_para_gerar(hoje, hoje_d.weekday()):
+    db.adicionar_tarefa(objetivo_padrao(), r["titulo"], r["esforco"], "média", hoje)
+    db.marcar_gerada(r["id"], hoje)
+
+# Na primeira vez, registra a data de início das penalidades
+if "penalidade_desde" not in cfg:
+    db.salvar_config("penalidade_desde", hoje)
+    cfg["penalidade_desde"] = hoje
+
+# Metas com prazo vencido viram "expiradas" e custam XP
+expiradas = db.expirar_tarefas(
+    hoje,
+    {e: xp_da_tarefa(e) for e in ["fácil", "médio", "difícil"]},
+    cfg["penalidade_desde"],
+)
+if expiradas:
+    perdido = sum(x["xp"] for x in expiradas)
+    st.toast(f"⏰ {len(expiradas)} meta(s) expirou(aram): −{perdido} XP")
+
+todas = db.listar_tarefas()
+concluidas = [t for t in todas if t["status"] == "concluída"]
+xp_total = max(0, sum(xp_da_tarefa(t["esforco"]) for t in concluidas) - db.total_xp_perdido())
+contagem_por_dia = {}
+for t in concluidas:
+    if t["data_conclusao"]:
+        d = t["data_conclusao"]
+        contagem_por_dia[d] = contagem_por_dia.get(d, 0) + 1
+
+streak_atual, _ = gam.calcular_streaks(contagem_por_dia, int(cfg["minimo_streak"]), hoje_d)
+nivel, xp_no_nivel, xp_necessario = gam.calcular_nivel(
+    xp_total, cfg["xp_base_nivel"], cfg["xp_incremento"]
+)
+
+if nivel > int(cfg.get("ultimo_nivel", "1")):
+    st.balloons()
+    st.toast(f"🎊 Você subiu para o nível {nivel}!")
+if nivel != int(cfg.get("ultimo_nivel", "1")):
+    db.salvar_config("ultimo_nivel", nivel)
+
+
+# ---------------- BARRA LATERAL ----------------
+if "pagina" not in st.session_state:
+    st.session_state["pagina"] = "inicio"
+pagina = st.session_state["pagina"]
+
+
+def ir_para(destino):
+    st.session_state["pagina"] = destino
+
+
+nome = cfg["nome_usuario"]
+with st.sidebar:
+    st.markdown(
+        f"""
+        <div class="avatar">{nome[:1].upper()}</div>
+        <div class="handle">@{nome.upper()}</div>
+        """,
+        unsafe_allow_html=True,
+    )
+    for pid, rotulo in [("inicio", "🏠  Início"), ("historico", "📜  Histórico"),
+                        ("rotinas", "🔁  Rotina"), ("notas", "📝  Anotações")]:
+        st.button(rotulo, key=f"nav_{pid}", on_click=ir_para,
+                  args=(pid,), width="stretch")
+
+    # Destaque da aba ativa (só CSS)
+    st.markdown(
+        f"""
+        <style>
+        .st-key-nav_{pagina} button {{
+            background: {tema['bg']} !important;
+            border: 1px solid {tema['borda']} !important;
+            border-left: 3px solid {cor} !important;
+            color: #F5F5F5 !important;
+        }}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    # Espaço para empurrar o ícone de personalizar para a base
+    st.markdown('<div style="height:34vh"></div>', unsafe_allow_html=True)
+
+    with st.popover("🎨"):
+        nova_cor = st.color_picker("Cor de destaque", cor)
+        novo_tema = st.selectbox(
+            "Tema", list(TEMAS), index=list(TEMAS).index(cfg["tema"])
+            if cfg["tema"] in TEMAS else 0,
+        )
+        novo_nome = st.text_input("Seu nome", nome)
+        if st.button("Salvar", type="primary"):
+            db.salvar_config("cor_destaque", nova_cor)
+            db.salvar_config("tema", novo_tema)
+            db.salvar_config("nome_usuario", novo_nome.strip() or "Você")
+            st.rerun()
+    if st.button("Sair", width="stretch"):
+        st.session_state.clear()
+        st.rerun()
+# ---------------- PÁGINA: ANOTAÇÕES ----------------
+if pagina == "notas":
+    st.markdown(
+        f"""
+        <style>
+        .st-key-nota_nova div[data-baseweb="textarea"],
+        .st-key-nota_nova textarea {{ background: {tema['card']} !important; }}
+        .st-key-nota_nova div[data-baseweb="textarea"] {{
+            border: 1px solid {tema['borda']} !important;
+        }}
+        [class*="st-key-card_n_"] {{ margin-bottom: 1rem; }}
+        [class*="st-key-card_n_"] button {{
+            background: transparent; border: none; color: #A0A0A0;
+        }}
+        [class*="st-key-card_n_"] button:hover {{ color: #F5F5F5; }}
+        .nota-data {{ color: #A0A0A0; font-size: 0.75rem; letter-spacing: 0.1em;
+                      margin-bottom: 0.6rem; }}
+        .linha {{ border-top: 1px solid {tema['borda']}; margin: 0.3rem 0 1.4rem 0; }}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    # Topo: título + criação rápida
+    st.markdown("## Anotações")
+    with st.container(key="nota_nova"):
+        with st.form("form_nota", clear_on_submit=True, border=False):
+            c1, c2 = st.columns([5, 1.3], vertical_alignment="bottom")
+            texto_novo = c1.text_area(
+                "Nova nota", height=110, label_visibility="collapsed",
+                placeholder="Escreva sua nota aqui...",
+            )
+            enviar = c2.form_submit_button("Criar Nota", type="primary", width="stretch")
+            if enviar and texto_novo.strip():
+                db.adicionar_anotacao(hoje, texto_novo.strip())
+                st.session_state["msg"] = "Nota criada ✍️"
+                st.rerun()
+
+    # Base: lista salva
+    notas = db.listar_anotacoes()
+    st.markdown("### Anotações")
+    st.markdown('<div class="linha"></div>', unsafe_allow_html=True)
+
+    if not notas:
+        st.markdown('<div class="tarefa-feita" style="text-decoration:none">'
+                    "Nenhuma nota ainda. Escreva a primeira acima.</div>",
+                    unsafe_allow_html=True)
+
+    for n in notas:
+        try:
+            data_bonita = date.fromisoformat(n["data"]).strftime("%d/%m/%Y")
+        except ValueError:
+            data_bonita = n["data"]
+
+        with st.container(key=f"card_n_{n['id']}"):
+            st.markdown(f'<div class="nota-data">{data_bonita}</div>',
+                        unsafe_allow_html=True)
+            st.markdown(n["texto"].replace("\n", "  \n"))
+            _, b1, b2 = st.columns([8, 1, 1])
+            with b1.popover("✏️"):
+                editado = st.text_area("Editar", n["texto"], key=f"ed_{n['id']}",
+                                       label_visibility="collapsed")
+                if st.button("Salvar alteração", key=f"se_{n['id']}", type="primary") \
+                        and editado.strip():
+                    db.atualizar_anotacao(n["id"], editado.strip(), n["area_id"])
+                    st.rerun()
+            if b2.button("🗑️", key=f"ap_{n['id']}", help="Apagar"):
+                db.apagar_anotacao(n["id"])
+                st.rerun()
+
+    st.stop()  # não mostra o resto (a tela Início) nesta página
+# ---------------- PÁGINA: ROTINAS ----------------
+if pagina == "rotinas":
+    st.markdown("## 🔁 Rotinas")
+    st.caption("Uma rotina cria sozinha uma meta no Início nos dias que você escolher.")
+
+    def dias_para_texto(selecionados):
+        return ",".join(str(DIAS_SEMANA.index(d)) for d in selecionados)
+
+    with st.container(key="card_nova_rotina"):
+        st.markdown('<div class="titulo-card">Nova rotina</div>', unsafe_allow_html=True)
+        with st.form("form_rotina", clear_on_submit=True):
+            titulo_r = st.text_input("Nome da rotina", placeholder="Ex.: Academia")
+            r1, r2 = st.columns(2)
+            esforco_r = r1.selectbox(
+                "Esforço", ["fácil", "médio", "difícil"], index=1,
+                format_func=lambda e: f"{e} (+{xp_da_tarefa(e)} XP)",
+            )
+            dias_r = r2.multiselect("Dias da semana", DIAS_SEMANA, default=DIAS_SEMANA)
+            if st.form_submit_button("Criar rotina", type="primary"):
+                if titulo_r.strip() and dias_r:
+                    db.adicionar_recorrente(titulo_r.strip(), esforco_r, dias_para_texto(dias_r))
+                    st.session_state["msg"] = "Rotina criada 🔁"
+                    st.rerun()
+                else:
+                    st.warning("Escreva um nome e escolha pelo menos um dia.")
+
+    rotinas = db.listar_recorrentes()
+    if not rotinas:
+        st.markdown('<div class="tarefa-feita" style="text-decoration:none">'
+                    "Nenhuma rotina ainda.</div>", unsafe_allow_html=True)
+
+    for r in rotinas:
+        idx = [int(x) for x in r["dias"].split(",") if x != ""]
+        ativa = bool(r["ativa"])
+        with st.container(key=f"card_r_{r['id']}"):
+            c1, c2, c3, c4, c5 = st.columns([4.5, 1.4, 0.8, 0.8, 0.8],
+                                            vertical_alignment="center")
+            estilo = "tarefa" if ativa else "tarefa-feita"
+            c1.markdown(
+                f'<span class="{estilo}">{r["titulo"]}</span><br>'
+                f'<span style="color:#A0A0A0; font-size:0.78rem">'
+                f'{" · ".join(DIAS_SEMANA[i] for i in idx)}'
+                f'{"" if ativa else " · pausada"}</span>',
+                unsafe_allow_html=True,
+            )
+            c2.markdown(f'<span class="xp-tag">+{xp_da_tarefa(r["esforco"])} XP</span>',
+                        unsafe_allow_html=True)
+            c3.button("⏸️" if ativa else "▶️", key=f"pa_{r['id']}",
+                      help="Pausar/retomar", on_click=db.alternar_recorrente,
+                      args=(r["id"],))
+            with c4.popover("✏️"):
+                novo_t = st.text_input("Nome", r["titulo"], key=f"rt_{r['id']}")
+                lista_esf = ["fácil", "médio", "difícil"]
+                novo_e = st.selectbox("Esforço", lista_esf,
+                                      index=lista_esf.index(r["esforco"]),
+                                      key=f"re_{r['id']}")
+                novos_d = st.multiselect("Dias", DIAS_SEMANA,
+                                         default=[DIAS_SEMANA[i] for i in idx],
+                                         key=f"rd_{r['id']}")
+                if st.button("Salvar", key=f"rs_{r['id']}", type="primary") and novos_d:
+                    db.atualizar_recorrente(r["id"], novo_t.strip() or r["titulo"],
+                                            novo_e, dias_para_texto(novos_d))
+                    st.rerun()
+            if c5.button("🗑️", key=f"rx_{r['id']}", help="Apagar rotina"):
+                db.apagar_recorrente(r["id"])
+                st.rerun()
+
+    st.stop()  # não mostra a tela Início nesta página
+
+# ---------------- PÁGINA: HISTÓRICO ----------------
+if pagina == "historico":
+    st.markdown("## 📜 Histórico")
+
+    expiradas_lista = [t for t in todas if t["status"] == "expirada"]
+    xp_ganho = sum(xp_da_tarefa(t["esforco"]) for t in concluidas)
+    xp_perdido_total = db.total_xp_perdido()
+    finalizadas = len(concluidas) + len(expiradas_lista)
+    taxa = int(100 * len(concluidas) / finalizadas) if finalizadas else 0
+
+    with st.container(key="card_resumo"):
+        m1, m2, m3, m4, m5 = st.columns(5)
+        m1.metric("Concluídas", len(concluidas))
+        m2.metric("Expiradas", len(expiradas_lista))
+        m3.metric("XP ganho", xp_ganho)
+        m4.metric("XP perdido", xp_perdido_total)
+        m5.metric("Conclusão", f"{taxa}%")
+
+    f1, f2 = st.columns([2, 2])
+    filtro_status = f1.radio(
+        "Mostrar", ["Todas", "Concluídas", "Expiradas"],
+        horizontal=True, label_visibility="collapsed",
+    )
+    busca_h = f2.text_input("Buscar", placeholder="🔎 Buscar meta...",
+                            label_visibility="collapsed")
+
+    itens = []
+    if filtro_status in ("Todas", "Concluídas"):
+        itens += concluidas
+    if filtro_status in ("Todas", "Expiradas"):
+        itens += expiradas_lista
+    if busca_h.strip():
+        itens = [t for t in itens if busca_h.strip().lower() in t["titulo"].lower()]
+
+    def data_do_item(t):
+        if t["status"] == "concluída":
+            return t["data_conclusao"] or ""
+        return t["data_prevista"] or ""
+
+    def formatar(d):
+        try:
+            return date.fromisoformat(d).strftime("%d/%m/%Y")
+        except ValueError:
+            return d or "—"
+
+    itens.sort(key=data_do_item, reverse=True)
+    LIMITE = 50
+
+    if not itens:
+        st.markdown('<div class="tarefa-feita" style="text-decoration:none">'
+                    "Nada por aqui ainda.</div>", unsafe_allow_html=True)
+
+    for t in itens[:LIMITE]:
+        feita = t["status"] == "concluída"
+        with st.container(key=f"card_h_{t['id']}"):
+            c1, c2, c3, c4 = st.columns([0.5, 5, 1.6, 1.4], vertical_alignment="center")
+            c1.markdown("✅" if feita else "⏰")
+            c2.markdown(
+                f'<span class="tarefa">{t["titulo"]}</span><br>'
+                f'<span style="color:#A0A0A0; font-size:0.78rem">'
+                f'{"concluída em " + formatar(t["data_conclusao"]) if feita else "prazo era " + formatar(t["data_prevista"])}'
+                f"</span>",
+                unsafe_allow_html=True,
+            )
+            if feita:
+                c3.markdown(f'<span class="xp-tag">+{xp_da_tarefa(t["esforco"])} XP</span>',
+                            unsafe_allow_html=True)
+            else:
+                c3.markdown(f'<span class="xp-tag" style="color:#A0A0A0">'
+                            f'−{t["xp_perdido"] or 0} XP</span>', unsafe_allow_html=True)
+            with c4.popover("↩️ Reativar"):
+                novo_prazo = st.date_input(
+                    "Novo prazo", value=hoje_d, min_value=hoje_d,
+                    format="DD/MM/YYYY", key=f"np_{t['id']}",
+                )
+                if st.button("Reativar meta", key=f"rv_{t['id']}", type="primary"):
+                    db.reativar_tarefa(t["id"], str(novo_prazo))
+                    st.session_state["msg"] = "Meta de volta ao Início ↩️"
+                    st.rerun()
+
+    if len(itens) > LIMITE:
+        st.caption(f"Mostrando as {LIMITE} mais recentes de {len(itens)}. "
+                   "Use a busca para achar as outras.")
+
+    st.stop()  # não mostra a tela Início nesta página
+
+# ---------------- TOPO: XP, NÍVEL, STREAK ----------------
+pct = int(100 * xp_no_nivel / xp_necessario)
+st.markdown(
+    f"""
+    <div class="card topo">
+      <div class="barra-wrap">
+        <div class="barra-info"><span>XP</span><span>{xp_no_nivel} / {xp_necessario}</span></div>
+        <div class="trilho"><div class="preenche" style="width:{pct}%"></div></div>
+      </div>
+      <div class="nivel">Nív {nivel}</div>
+      <div class="streak">🔥 {streak_atual}</div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+
+# ---------------- CENTRO: METAS ATIVAS ----------------
+def ordem_meta(t):
+    # Prazo mais próximo primeiro; depois prioridade. Sem prazo vai para o fim.
+    return (t["data_prevista"] or "9999-12-31", ORDEM_PRIORIDADE.get(t["prioridade"], 1))
+
+
+def texto_prazo(t):
+    """Devolve (texto, urgente)."""
+    if not t["data_prevista"]:
+        return "sem prazo", False
+    dias = (date.fromisoformat(t["data_prevista"]) - hoje_d).days
+    if dias == 0:
+        return "⏳ vence hoje", True
+    if dias == 1:
+        return "amanhã", False
+    return f"{dias} dias", False
+
+
+ativas = sorted([t for t in todas if t["status"] == "pendente"], key=ordem_meta)
+meta = int(cfg["meta_diaria"])
+feitas_hoje_n = contagem_por_dia.get(hoje, 0)
+
+with st.container(key="card_tarefas"):
+    h1, h2 = st.columns([3, 1], vertical_alignment="center")
+    h1.markdown(
+        f'<div class="titulo-card" style="margin:0">Metas ativas · {len(ativas)}</div>',
+        unsafe_allow_html=True,
+    )
+    if h2.button("+ Nova Meta", type="primary"):
+        dialogo_nova_meta()
+
+    st.caption(f"Concluídas hoje: {feitas_hoje_n}/{meta}")
+
+    if not ativas:
+        st.markdown('<div class="tarefa-feita" style="text-decoration:none">'
+                    "Nenhuma meta ativa. Clique em “+ Nova Meta”.</div>",
+                    unsafe_allow_html=True)
+
+    for t in ativas:
+        c1, c2, c3, c4 = st.columns([0.6, 5.5, 1.9, 1.5], vertical_alignment="center")
+        c1.button("\u200b", key=f"chk_{t['id']}", on_click=concluir,
+                  args=(t["id"], t["esforco"]))
+        c2.markdown(f'<span class="tarefa">{t["titulo"]}</span>', unsafe_allow_html=True)
+        texto, urgente = texto_prazo(t)
+        estilo = f"color:{cor};" if urgente else "color:#A0A0A0;"
+        c3.markdown(f'<span style="{estilo} font-size:0.8rem">{texto}</span>',
+                    unsafe_allow_html=True)
+        c4.markdown(f'<span class="xp-tag">+{xp_da_tarefa(t["esforco"])} XP</span>',
+                    unsafe_allow_html=True)
+
+# ---------------- BASE: GRÁFICO + ANOTAÇÃO ----------------
+g1, g2 = st.columns([3, 2])
+
+with g1:
+    with st.container(key="card_grafico"):
+        st.markdown('<div class="titulo-card">Consistência · últimos 7 dias</div>',
+                    unsafe_allow_html=True)
+        dias = [hoje_d - timedelta(days=i) for i in range(6, -1, -1)]
+        eixo_x = [DIAS_SEMANA[d.weekday()] for d in dias]
+        eixo_y = [contagem_por_dia.get(d.isoformat(), 0) for d in dias]
+
+        fig = go.Figure(
+            go.Scatter(
+                x=eixo_x, y=eixo_y, mode="lines+markers", line_shape="spline",
+                line=dict(color=cor, width=3), marker=dict(size=7, color=cor),
+                fill="tozeroy", fillcolor=hex_rgba(cor, 0.12),
+                hovertemplate="%{x}: %{y} tarefa(s)<extra></extra>",
+            )
+        )
+        fig.update_layout(
+            height=230, margin=dict(l=0, r=0, t=5, b=0),
+            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+            showlegend=False, font=dict(color="#A0A0A0"),
+            xaxis=dict(showgrid=False, showline=False, fixedrange=True),
+            yaxis=dict(showgrid=True, gridcolor=tema["borda"], zeroline=False,
+                       fixedrange=True, rangemode="tozero", dtick=1),
+        )
+        st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
+
+with g2:
+    with st.container(key="card_nota"):
+        st.markdown('<div class="titulo-card">Anotação rápida</div>', unsafe_allow_html=True)
+        with st.form("form_nota_rapida", clear_on_submit=True):
+            texto = st.text_area(
+                "Nota", height=110,
+                placeholder="Como foi o dia? Uma frase já basta.",
+                label_visibility="collapsed",
+            )
+            if st.form_submit_button("Salvar nota") and texto.strip():
+                db.adicionar_anotacao(hoje, texto.strip())
+                st.session_state["msg"] = "Nota salva ✍️ (veja em Anotações)"
+                st.rerun()

@@ -1,0 +1,4 @@
+.streamlit/secrets.toml
+evolucao*.db
+Venv/
+__pycache__/
