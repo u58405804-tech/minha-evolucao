@@ -101,116 +101,40 @@ def hex_rgba(hex_cor, alfa):
     return f"rgba({r},{g},{b},{alfa})"
 
 
-# ---------------- ESTILO (CSS) ----------------
 CSS = """
-/* ===== MOBILE ===== */
-.topbar { display: none; }
-
-@media (max-width: 768px) {
-    .block-container { padding: 4.6rem 0.9rem 3rem 0.9rem; max-width: 100%; }
-
-    /* Cabeçalho fixo */
-    header[data-testid="stHeader"] {
-        background: %CARD%; border-bottom: 1px solid %BORDA%; height: 3.2rem;
-    }
-    [data-testid="stToolbar"], [data-testid="stDecoration"] { display: none; }
-    header[data-testid="stHeader"] button { color: %COR%; }
-    .topbar {
-        display: flex; align-items: center; justify-content: flex-end;
-        position: fixed; top: 0; left: 0; right: 0; height: 3.2rem;
-        padding: 0 1rem; z-index: 999991; pointer-events: none;
-    }
-    .topbar-titulo {
-        position: absolute; left: 0; right: 0; text-align: center;
-        font-weight: 600; font-size: 1rem; color: #F5F5F5;
-    }
-    .topbar-dir { position: relative; color: #F5F5F5; font-weight: 600;
-                  font-size: 0.9rem; white-space: nowrap; }
-    .topbar-dir span { color: %COR%; }
-
-    /* Barra de XP fina, sem repetir nível/streak */
-    .topo { padding: 0.7rem 0.9rem; margin-bottom: 0.8rem; }
-    .topo .nivel, .topo .streak { display: none; }
-
-    /* Cartões mais compactos, cantos de 12px */
-    .card, [class*="st-key-card_"] {
-        border-radius: 12px; padding: 0.9rem 1rem; margin-bottom: 0.8rem;
-    }
-
-    /* Mantém as linhas lado a lado (checkbox | texto | XP | botões) */
-    [class*="st-key-card_"] [data-testid="stHorizontalBlock"] {
-        flex-wrap: nowrap !important; gap: 0.4rem;
-    }
-    [class*="st-key-card_"] [data-testid="stColumn"] { min-width: 0 !important; }
-
-    /* Alvos de toque maiores */
-    button { min-height: 2.6rem; }
-    [class*="st-key-chk_"] button, [class*="st-key-ok_"] button {
-        width: 32px; height: 32px; min-height: 32px;
-    }
-    .xp-tag { font-size: 0.7rem; padding: 2px 8px; }
-
-    /* Menu retrátil */
-    section[data-testid="stSidebar"] { width: 78vw !important; min-width: 78vw !important; }
-}
 <style>
 .stApp { background: %BG%; color: #F5F5F5; }
 header[data-testid="stHeader"] { background: transparent; }
 footer { visibility: hidden; }
 .block-container { max-width: 1000px; padding-top: 2.2rem; padding-bottom: 3rem; }
 h1, h2, h3, p, span, label, div { font-family: "Inter", "Segoe UI", sans-serif; }
-
-/* Barra lateral */
-section[data-testid="stSidebar"] {
-    background: %CARD%; border-right: 1px solid %BORDA%;
-}
+section[data-testid="stSidebar"] { background: %CARD%; border-right: 1px solid %BORDA%; }
 .avatar {
     width: 54px; height: 54px; border-radius: 50%; background: %BG%;
     border: 1px solid %BORDA%; color: %COR%; font-weight: 700; font-size: 1.3rem;
     display: flex; align-items: center; justify-content: center; margin: 0.5rem 0 0.6rem 0;
 }
 .handle { color: #A0A0A0; font-size: 0.8rem; letter-spacing: 0.12em; margin-bottom: 1.6rem; }
-.nav-ativo {
-    background: %BG%; border: 1px solid %BORDA%; border-left: 3px solid %COR%;
-    border-radius: 10px; padding: 0.6rem 0.9rem; color: #F5F5F5; font-size: 0.95rem;
-}
-/* Menu lateral */
 [class*="st-key-nav_"] button {
     background: transparent; border: 1px solid transparent; color: #A0A0A0;
     border-radius: 10px; justify-content: flex-start; padding: 0.55rem 0.9rem;
 }
 [class*="st-key-nav_"] button:hover { color: #F5F5F5; border-color: %BORDA%; }
-[class*="st-key-navon_"] button {
-    background: %BG%; border: 1px solid %BORDA%; border-left: 3px solid %COR%;
-    color: #F5F5F5; border-radius: 10px; justify-content: flex-start;
-    padding: 0.55rem 0.9rem;
-}
-/* Cartões */
 .card, [class*="st-key-card_"] {
     background: %CARD%; border: 1px solid %BORDA%; border-radius: 16px;
     padding: 1.4rem 1.6rem; margin-bottom: 1.2rem;
 }
-.titulo-card { color: #A0A0A0; font-size: 0.78rem; letter-spacing: 0.14em;
-               text-transform: uppercase; margin-bottom: 0.9rem; }
-
-/* Topo: XP, nível, streak */
+.titulo-card { color: #A0A0A0; font-size: 0.78rem; letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 0.9rem; }
 .topo { display: flex; align-items: center; gap: 1.4rem; }
 .barra-wrap { flex: 1; }
-.barra-info { display: flex; justify-content: space-between; color: #A0A0A0;
-              font-size: 0.8rem; margin-bottom: 0.45rem; }
-.trilho { height: 10px; background: %BG%; border: 1px solid %BORDA%;
-          border-radius: 999px; overflow: hidden; }
+.barra-info { display: flex; justify-content: space-between; color: #A0A0A0; font-size: 0.8rem; margin-bottom: 0.45rem; }
+.trilho { height: 10px; background: %BG%; border: 1px solid %BORDA%; border-radius: 999px; overflow: hidden; }
 .preenche { height: 100%; background: %COR%; border-radius: 999px; }
 .nivel { font-size: 1.15rem; font-weight: 700; color: #F5F5F5; white-space: nowrap; }
 .streak { font-size: 1.05rem; color: %COR%; font-weight: 600; white-space: nowrap; }
-
-/* Tarefas */
 .tarefa { color: #F5F5F5; font-size: 1rem; }
 .tarefa-feita { color: #A0A0A0; text-decoration: line-through; font-size: 1rem; }
-.xp-tag { background: %BG%; border: 1px solid %BORDA%; color: %COR%;
-          border-radius: 999px; padding: 2px 10px; font-size: 0.75rem; white-space: nowrap; }
-
-/* Checkbox quadrado arredondado (feito com botão) */
+.xp-tag { background: %BG%; border: 1px solid %BORDA%; color: %COR%; border-radius: 999px; padding: 2px 10px; font-size: 0.75rem; white-space: nowrap; }
 [class*="st-key-chk_"] button {
     width: 28px; height: 28px; min-height: 28px; padding: 0;
     border-radius: 8px; background: transparent; border: 2px solid #3A3A3A; color: transparent;
@@ -220,8 +144,6 @@ section[data-testid="stSidebar"] {
     width: 28px; height: 28px; min-height: 28px; padding: 0; border-radius: 8px;
     background: %COR%; border: 2px solid %COR%; color: %BG%; opacity: 1; font-weight: 700;
 }
-
-/* Botões principais */
 button[kind="primary"], button[data-testid="stBaseButton-primary"] {
     background: %COR%; border: none; color: #0D0D0D; font-weight: 600; border-radius: 10px;
 }
@@ -231,12 +153,29 @@ button[kind="primary"]:hover, button[data-testid="stBaseButton-primary"]:hover {
 button[kind="secondary"], button[data-testid="stBaseButton-secondary"] {
     background: transparent; border: 1px solid %BORDA%; color: #F5F5F5; border-radius: 10px;
 }
-
-/* Campos de texto */
-textarea, input { background: %BG% !important; color: #F5F5F5 !important;
-                  border-radius: 10px !important; }
+textarea, input { background: %BG% !important; color: #F5F5F5 !important; border-radius: 10px !important; }
 div[data-baseweb="textarea"], div[data-baseweb="input"], div[data-baseweb="select"] > div {
     background: %BG% !important; border-color: %BORDA% !important; border-radius: 10px !important;
+}
+.topbar { display: none; }
+@media (max-width: 768px) {
+.block-container { padding: 4.6rem 0.9rem 3rem 0.9rem; max-width: 100%; }
+header[data-testid="stHeader"] { background: %CARD%; border-bottom: 1px solid %BORDA%; height: 3.2rem; }
+[data-testid="stToolbar"], [data-testid="stDecoration"] { display: none; }
+header[data-testid="stHeader"] button { color: %COR%; }
+.topbar { display: flex; align-items: center; justify-content: flex-end; position: fixed; top: 0; left: 0; right: 0; height: 3.2rem; padding: 0 1rem; z-index: 999991; pointer-events: none; }
+.topbar-titulo { position: absolute; left: 0; right: 0; text-align: center; font-weight: 600; font-size: 1rem; color: #F5F5F5; }
+.topbar-dir { position: relative; color: #F5F5F5; font-weight: 600; font-size: 0.9rem; white-space: nowrap; }
+.topbar-dir span { color: %COR%; }
+.topo { padding: 0.7rem 0.9rem; margin-bottom: 0.8rem; }
+.topo .nivel, .topo .streak { display: none; }
+.card, [class*="st-key-card_"] { border-radius: 12px; padding: 0.9rem 1rem; margin-bottom: 0.8rem; }
+[class*="st-key-card_"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 0.4rem; }
+[class*="st-key-card_"] [data-testid="stColumn"] { min-width: 0 !important; }
+button { min-height: 2.6rem; }
+[class*="st-key-chk_"] button, [class*="st-key-ok_"] button { width: 32px; height: 32px; min-height: 32px; }
+.xp-tag { font-size: 0.7rem; padding: 2px 8px; }
+section[data-testid="stSidebar"] { width: 78vw !important; min-width: 78vw !important; }
 }
 </style>
 """
@@ -246,7 +185,6 @@ CSS = (
     .replace("%COR%", cor)
 )
 st.markdown(CSS, unsafe_allow_html=True)
-
 
 # ---------------- FUNÇÕES AUXILIARES ----------------
 def xp_da_tarefa(esforco):
