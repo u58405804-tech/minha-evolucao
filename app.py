@@ -13,8 +13,45 @@ db.criar_tabelas()
 db.criar_tabela_anotacoes()
 db.criar_colunas_prazo()
 db.criar_tabela_recorrentes()
-st.set_page_config(page_title="Minha Evolução", page_icon="🔥", layout="wide")
+from pathlib import Path
 
+st.set_page_config(
+    page_title="Minha Evolução",
+    page_icon=str(Path(__file__).parent / "icone.png"),
+    layout="wide",
+)
+
+components.html(
+    """<script>
+    const doc = window.parent.document;
+    const url = "https://raw.githubusercontent.com/u58405804-tech/minha-evolucao/main/icone.png";
+    ["icon", "apple-touch-icon"].forEach(rel => {
+      doc.head.querySelectorAll('link[rel="' + rel + '"]').forEach(e => e.remove());
+      const l = doc.createElement("link");
+      l.rel = rel; l.href = url; l.sizes = "512x512";
+      doc.head.appendChild(l);
+    });
+    </script>""",
+    height=0,
+)
+import base64
+import time
+
+if "splash_visto" not in st.session_state:
+    st.session_state["splash_visto"] = True
+    _img = base64.b64encode((Path(__file__).parent / "icone.png").read_bytes()).decode()
+    _splash = st.empty()
+    _splash.markdown(
+        f"""<div style="position:fixed;inset:0;background:#0D0D0D;z-index:9999999;
+        display:flex;flex-direction:column;align-items:center;justify-content:center;">
+        <img src="data:image/png;base64,{_img}" style="width:170px;height:170px;border-radius:36px;">
+        <div style="color:#F5F5F5;margin-top:1.2rem;font-weight:600;font-size:1.1rem;">Minha Evolução</div>
+        </div>""",
+        unsafe_allow_html=True,
+    )
+    time.sleep(2)
+    _splash.empty()
+    
 # ---------------- LOGIN E CADASTRO ----------------
 if "usuario_id" not in st.session_state:
     st.markdown(
