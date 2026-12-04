@@ -161,7 +161,8 @@ div[data-baseweb="textarea"], div[data-baseweb="input"], div[data-baseweb="selec
 @media (max-width: 768px) {
 .block-container { padding: 4.6rem 0.9rem 3rem 0.9rem; max-width: 100%; }
 header[data-testid="stHeader"] { background: %CARD%; border-bottom: 1px solid %BORDA%; height: 3.2rem; }
-[data-testid="stToolbar"], [data-testid="stDecoration"] { display: none; }
+data-testid="stDecoration"], [data-testid="stToolbarActions"], [data-testid="stMainMenu"], [data-testid="stAppDeployButton"] { display: none !important; }
+[data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"], [data-testid="collapsedControl"], [data-testid="stSidebarCollapseButton"] { display: flex !important; visibility: visible !important; z-index: 999992; }
 header[data-testid="stHeader"] button { color: %COR%; }
 .topbar { display: flex; align-items: center; justify-content: flex-end; position: fixed; top: 0; left: 0; right: 0; height: 3.2rem; padding: 0 1rem; z-index: 999991; pointer-events: none; }
 .topbar-titulo { position: absolute; left: 0; right: 0; text-align: center; font-weight: 600; font-size: 1rem; color: #F5F5F5; }
