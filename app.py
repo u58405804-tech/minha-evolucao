@@ -1,3 +1,4 @@
+import streamlit.components.v1 as components
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -102,6 +103,56 @@ def hex_rgba(hex_cor, alfa):
 
 # ---------------- ESTILO (CSS) ----------------
 CSS = """
+/* ===== MOBILE ===== */
+.topbar { display: none; }
+
+@media (max-width: 768px) {
+    .block-container { padding: 4.6rem 0.9rem 3rem 0.9rem; max-width: 100%; }
+
+    /* Cabeçalho fixo */
+    header[data-testid="stHeader"] {
+        background: %CARD%; border-bottom: 1px solid %BORDA%; height: 3.2rem;
+    }
+    [data-testid="stToolbar"], [data-testid="stDecoration"] { display: none; }
+    header[data-testid="stHeader"] button { color: %COR%; }
+    .topbar {
+        display: flex; align-items: center; justify-content: flex-end;
+        position: fixed; top: 0; left: 0; right: 0; height: 3.2rem;
+        padding: 0 1rem; z-index: 999991; pointer-events: none;
+    }
+    .topbar-titulo {
+        position: absolute; left: 0; right: 0; text-align: center;
+        font-weight: 600; font-size: 1rem; color: #F5F5F5;
+    }
+    .topbar-dir { position: relative; color: #F5F5F5; font-weight: 600;
+                  font-size: 0.9rem; white-space: nowrap; }
+    .topbar-dir span { color: %COR%; }
+
+    /* Barra de XP fina, sem repetir nível/streak */
+    .topo { padding: 0.7rem 0.9rem; margin-bottom: 0.8rem; }
+    .topo .nivel, .topo .streak { display: none; }
+
+    /* Cartões mais compactos, cantos de 12px */
+    .card, [class*="st-key-card_"] {
+        border-radius: 12px; padding: 0.9rem 1rem; margin-bottom: 0.8rem;
+    }
+
+    /* Mantém as linhas lado a lado (checkbox | texto | XP | botões) */
+    [class*="st-key-card_"] [data-testid="stHorizontalBlock"] {
+        flex-wrap: nowrap !important; gap: 0.4rem;
+    }
+    [class*="st-key-card_"] [data-testid="stColumn"] { min-width: 0 !important; }
+
+    /* Alvos de toque maiores */
+    button { min-height: 2.6rem; }
+    [class*="st-key-chk_"] button, [class*="st-key-ok_"] button {
+        width: 32px; height: 32px; min-height: 32px;
+    }
+    .xp-tag { font-size: 0.7rem; padding: 2px 8px; }
+
+    /* Menu retrátil */
+    section[data-testid="stSidebar"] { width: 78vw !important; min-width: 78vw !important; }
+}
 <style>
 .stApp { background: %BG%; color: #F5F5F5; }
 header[data-testid="stHeader"] { background: transparent; }
@@ -307,7 +358,7 @@ pagina = st.session_state["pagina"]
 
 def ir_para(destino):
     st.session_state["pagina"] = destino
-
+    st.session_state["fechar_menu"] = True
 
 nome = cfg["nome_usuario"]
 with st.sidebar:
@@ -341,7 +392,7 @@ with st.sidebar:
     # Espaço para empurrar o ícone de personalizar para a base
     st.markdown('<div style="height:34vh"></div>', unsafe_allow_html=True)
 
-    with st.popover("🎨"):
+    with st.popover("🎨 Configurações"):
         nova_cor = st.color_picker("Cor de destaque", cor)
         novo_tema = st.selectbox(
             "Tema", list(TEMAS), index=list(TEMAS).index(cfg["tema"])
@@ -356,6 +407,33 @@ with st.sidebar:
     if st.button("Sair", width="stretch"):
         st.session_state.clear()
         st.rerun()
+
+# ---------------- CABEÇALHO MOBILE ----------------
+TITULOS_PAGINA = {"inicio": "Início", "historico": "Histórico",
+                  "rotinas": "Rotina", "notas": "Anotações"}
+st.markdown(
+    f"""
+    <div class="topbar">
+      <div class="topbar-titulo">{TITULOS_PAGINA.get(pagina, "Início")}</div>
+      <div class="topbar-dir">Nív {nivel} &nbsp;<span>🔥 {streak_atual}</span></div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+if st.session_state.pop("fechar_menu", False):
+    components.html(
+        """<script>
+        const p = window.parent;
+        if (p.innerWidth < 768) {
+          const b = p.document.querySelector(
+            '[data-testid="stSidebarCollapseButton"] button, [data-testid="stSidebarCollapseButton"]');
+          if (b) b.click();
+        }
+        </script>""",
+        height=0,
+    )
+
 # ---------------- PÁGINA: ANOTAÇÕES ----------------
 if pagina == "notas":
     st.markdown(
