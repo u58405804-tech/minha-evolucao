@@ -719,14 +719,9 @@ with g1:
             go.Scatter(
                 x=eixo_x, y=eixo_y, mode="lines+markers", line_shape="spline",
                 line=dict(color=cor, width=4), marker=dict(size=8, color=cor),
-                fill="tozeroy", fillcolor=hex_rgba(cor, 0.15),
-                fillgradient=dict(
-                    type="vertical",
-                    colorscale=[[0, hex_rgba(cor, 0.0)], [1, hex_rgba(cor, 0.40)]],
-                ),
+                fill="tozeroy", fillcolor=hex_rgba(cor, 0.18),
                 hovertemplate="%{x}: %{y} tarefa(s)<extra></extra>",
             )
-        )
         )
         fig.update_layout(
             height=230, margin=dict(l=0, r=0, t=5, b=0),
