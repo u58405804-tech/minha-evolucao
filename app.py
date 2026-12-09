@@ -716,7 +716,6 @@ with g1:
         eixo_y = [contagem_por_dia.get(d.isoformat(), 0) for d in dias]
 
         fig = go.Figure(
-            fig = go.Figure(
             go.Scatter(
                 x=eixo_x, y=eixo_y, mode="lines+markers", line_shape="spline",
                 line=dict(color=cor, width=4), marker=dict(size=8, color=cor),
