@@ -215,6 +215,22 @@ button { min-height: 2.6rem; }
 .xp-tag { font-size: 0.7rem; padding: 2px 8px; }
 section[data-testid="stSidebar"] { width: 78vw !important; min-width: 78vw !important; }
 }
+button[kind="primary"], button[data-testid="stBaseButton-primary"] { background: %COR% !important; color: #F5F5F5 !important; border: none !important; font-weight: 600; white-space: nowrap; }
+button[kind="primary"] p, button[data-testid="stBaseButton-primary"] p { color: #F5F5F5 !important; white-space: nowrap; }
+.xp-tag { background: #161616; border: 1px solid %BORDA%; color: #F5A25E; border-radius: 999px; padding: 2px 10px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+[class*="st-key-chk_"] button { border: 2px solid #404040 !important; background: transparent !important; }
+[class*="st-key-chk_"] button:hover { border-color: %COR% !important; }
+.prazo { color: #A0A0A0; font-size: 0.78rem; white-space: nowrap; }
+.prazo-urgente { color: #F5A25E; font-size: 0.78rem; white-space: nowrap; }
+.tb-menu { width: 2.5rem; flex: none; }
+.topbar-titulo { flex: 1; text-align: center; font-weight: 600; font-size: 1rem; color: #F5F5F5; }
+.topbar-dir { flex: none; color: #F5F5F5; font-weight: 600; font-size: 0.9rem; white-space: nowrap; }
+.topbar-dir span { color: %COR%; }
+@media (max-width: 768px) {
+.topbar { display: flex !important; justify-content: space-between; align-items: center; gap: 12px; position: fixed; top: 0; left: 0; right: 0; height: 3.2rem; padding: 0 1rem 0 0.6rem; z-index: 999991; pointer-events: none; }
+.topbar-titulo { position: static !important; }
+.topbar-dir { position: static !important; }
+}
 </style>
 """
 CSS = (
@@ -388,27 +404,9 @@ with st.sidebar:
 TITULOS_PAGINA = {"inicio": "Início", "historico": "Histórico",
                   "rotinas": "Rotina", "notas": "Anotações"}
 st.markdown(
-    f"""
-    <div class="topbar">
-      <div class="topbar-titulo">{TITULOS_PAGINA.get(pagina, "Início")}</div>
-      <div class="topbar-dir">Nív {nivel} &nbsp;<span>🔥 {streak_atual}</span></div>
-    </div>
-    """,
+    f"""<div class="topbar"><div class="tb-menu"></div><div class="topbar-titulo">{TITULOS_PAGINA.get(pagina, "Início")}</div><div class="topbar-dir">Nív {nivel} <span>🔥 {streak_atual}</span></div></div>""",
     unsafe_allow_html=True,
 )
-
-if st.session_state.pop("fechar_menu", False):
-    components.html(
-        """<script>
-        const p = window.parent;
-        if (p.innerWidth < 768) {
-          const b = p.document.querySelector(
-            '[data-testid="stSidebarCollapseButton"] button, [data-testid="stSidebarCollapseButton"]');
-          if (b) b.click();
-        }
-        </script>""",
-        height=0,
-    )
 
 # ---------------- PÁGINA: ANOTAÇÕES ----------------
 if pagina == "notas":
@@ -481,6 +479,7 @@ if pagina == "notas":
                 st.rerun()
 
     st.stop()  # não mostra o resto (a tela Início) nesta página
+
 # ---------------- PÁGINA: ROTINAS ----------------
 if pagina == "rotinas":
     st.markdown("## 🔁 Rotinas")
@@ -676,31 +675,33 @@ meta = int(cfg["meta_diaria"])
 feitas_hoje_n = contagem_por_dia.get(hoje, 0)
 
 with st.container(key="card_tarefas"):
-    h1, h2 = st.columns([3, 1], vertical_alignment="center")
+    h1, h2 = st.columns([1.7, 1.3], vertical_alignment="center")
     h1.markdown(
-        f'<div class="titulo-card" style="margin:0">Metas ativas · {len(ativas)}</div>',
+        f'<div class="titulo-card" style="margin:0">Metas · {len(ativas)}</div>',
         unsafe_allow_html=True,
     )
-    if h2.button("+ Nova Meta", type="primary"):
+    if h2.button("+ Nova", type="primary", width="stretch"):
         dialogo_nova_meta()
 
     st.caption(f"Concluídas hoje: {feitas_hoje_n}/{meta}")
 
     if not ativas:
         st.markdown('<div class="tarefa-feita" style="text-decoration:none">'
-                    "Nenhuma meta ativa. Clique em “+ Nova Meta”.</div>",
+                    "Nenhuma meta ativa. Toque em “+ Nova”.</div>",
                     unsafe_allow_html=True)
 
     for t in ativas:
-        c1, c2, c3, c4 = st.columns([0.6, 5.5, 1.9, 1.5], vertical_alignment="center")
+        c1, c2, c3 = st.columns([0.8, 5, 1.7], vertical_alignment="center")
         c1.button("\u200b", key=f"chk_{t['id']}", on_click=concluir,
                   args=(t["id"], t["esforco"]))
-        c2.markdown(f'<span class="tarefa">{t["titulo"]}</span>', unsafe_allow_html=True)
         texto, urgente = texto_prazo(t)
-        estilo = f"color:{cor};" if urgente else "color:#A0A0A0;"
-        c3.markdown(f'<span style="{estilo} font-size:0.8rem">{texto}</span>',
-                    unsafe_allow_html=True)
-        c4.markdown(f'<span class="xp-tag">+{xp_da_tarefa(t["esforco"])} XP</span>',
+        classe = "prazo-urgente" if urgente else "prazo"
+        c2.markdown(
+            f'<span class="tarefa">{t["titulo"]}</span><br>'
+            f'<span class="{classe}">{texto}</span>',
+            unsafe_allow_html=True,
+        )
+        c3.markdown(f'<span class="xp-tag">+{xp_da_tarefa(t["esforco"])} XP</span>',
                     unsafe_allow_html=True)
 
 # ---------------- BASE: GRÁFICO + ANOTAÇÃO ----------------
@@ -715,12 +716,18 @@ with g1:
         eixo_y = [contagem_por_dia.get(d.isoformat(), 0) for d in dias]
 
         fig = go.Figure(
+            fig = go.Figure(
             go.Scatter(
                 x=eixo_x, y=eixo_y, mode="lines+markers", line_shape="spline",
-                line=dict(color=cor, width=3), marker=dict(size=7, color=cor),
-                fill="tozeroy", fillcolor=hex_rgba(cor, 0.12),
+                line=dict(color=cor, width=4), marker=dict(size=8, color=cor),
+                fill="tozeroy", fillcolor=hex_rgba(cor, 0.15),
+                fillgradient=dict(
+                    type="vertical",
+                    colorscale=[[0, hex_rgba(cor, 0.0)], [1, hex_rgba(cor, 0.40)]],
+                ),
                 hovertemplate="%{x}: %{y} tarefa(s)<extra></extra>",
             )
+        )
         )
         fig.update_layout(
             height=230, margin=dict(l=0, r=0, t=5, b=0),
