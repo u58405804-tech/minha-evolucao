@@ -361,8 +361,9 @@ with st.sidebar:
         """,
         unsafe_allow_html=True,
     )
-    for pid, rotulo in [("inicio", "🏠  Início"), ("historico", "📜  Histórico"),
-                        ("rotinas", "🔁  Rotina"), ("notas", "📝  Anotações")]:
+    for pid, rotulo in [("inicio", "🏠  Início"), ("evolucao", "📈  Evolução"),
+                        ("historico", "📜  Histórico"), ("rotinas", "🔁  Rotina"),
+                        ("notas", "📝  Anotações")]:
         st.button(rotulo, key=f"nav_{pid}", on_click=ir_para,
                   args=(pid,), width="stretch")
 
@@ -401,7 +402,7 @@ with st.sidebar:
         st.rerun()
 
 # ---------------- CABEÇALHO MOBILE ----------------
-TITULOS_PAGINA = {"inicio": "Início", "historico": "Histórico",
+TITULOS_PAGINA = {"inicio": "Início", "evolucao": "Evolução", "historico": "Histórico",
                   "rotinas": "Rotina", "notas": "Anotações"}
 st.markdown(
     f"""<div class="topbar"><div class="tb-menu"></div><div class="topbar-titulo">{TITULOS_PAGINA.get(pagina, "Início")}</div><div class="topbar-dir">Nív {nivel} <span>🔥 {streak_atual}</span></div></div>""",
@@ -549,6 +550,122 @@ if pagina == "rotinas":
 
     st.stop()  # não mostra a tela Início nesta página
 
+# ---------------- PÁGINA: EVOLUÇÃO ----------------
+if pagina == "evolucao":
+    import calendar
+
+    MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+             "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
+
+    st.markdown("## 📈 Evolução")
+    modo = st.radio("Período", ["Mensal", "Anual"], horizontal=True,
+                    label_visibility="collapsed")
+    metrica = st.radio("Métrica", ["Tarefas concluídas", "XP ganho"], horizontal=True,
+                       label_visibility="collapsed")
+    unidade = "tarefa(s)" if metrica == "Tarefas concluídas" else "XP"
+
+    # Soma por dia (tarefas ou XP, conforme a métrica)
+    por_dia = {}
+    for t in concluidas:
+        d = t["data_conclusao"]
+        if d:
+            v = 1 if metrica == "Tarefas concluídas" else xp_da_tarefa(t["esforco"])
+            por_dia[d] = por_dia.get(d, 0) + v
+
+    anos = sorted({int(d[:4]) for d in por_dia if d[:4].isdigit()} | {hoje_d.year},
+                  reverse=True)
+
+    def total_mes(ano, mes):
+        return sum(v for d, v in por_dia.items() if d.startswith(f"{ano}-{mes:02d}-"))
+
+    def total_ano(ano):
+        return sum(v for d, v in por_dia.items() if d.startswith(f"{ano}-"))
+
+    def estilizar(fig, titulo_x):
+        fig.update_layout(
+            height=280, margin=dict(l=0, r=0, t=10, b=0),
+            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+            showlegend=False, font=dict(color="#A0A0A0"),
+            xaxis=dict(showgrid=False, showline=False, fixedrange=True, title=titulo_x),
+            yaxis=dict(showgrid=True, gridcolor=tema["borda"], zeroline=False,
+                       fixedrange=True, rangemode="tozero"),
+        )
+        return fig
+
+    def delta_texto(atual, anterior):
+        if anterior == 0:
+            return None
+        return f"{(atual - anterior) / anterior * 100:+.0f}% vs. anterior"
+
+    if modo == "Mensal":
+        s1, s2 = st.columns(2)
+        ano = s1.selectbox("Ano", anos, key="ev_ano_m")
+        mes_padrao = hoje_d.month - 1 if ano == hoje_d.year else 0
+        mes_nome = s2.selectbox("Mês", MESES, index=mes_padrao, key="ev_mes")
+        mes = MESES.index(mes_nome) + 1
+
+        n_dias = calendar.monthrange(ano, mes)[1]
+        eixo_x = list(range(1, n_dias + 1))
+        eixo_y = [por_dia.get(f"{ano}-{mes:02d}-{d:02d}", 0) for d in eixo_x]
+
+        total = sum(eixo_y)
+        dias_ativos = len([v for v in eixo_y if v > 0])
+        melhor = max(eixo_y) if eixo_y else 0
+        dia_melhor = eixo_x[eixo_y.index(melhor)] if melhor > 0 else None
+        ano_ant, mes_ant = (ano - 1, 12) if mes == 1 else (ano, mes - 1)
+        anterior = total_mes(ano_ant, mes_ant)
+
+        m1, m2 = st.columns(2)
+        m1.metric(f"Total ({unidade})", total, delta_texto(total, anterior))
+        m2.metric("Dias ativos", f"{dias_ativos}/{n_dias}")
+        m3, m4 = st.columns(2)
+        m3.metric("Melhor dia", f"dia {dia_melhor}" if dia_melhor else "—")
+        m4.metric("Média por dia ativo",
+                  f"{total / dias_ativos:.1f}" if dias_ativos else "0")
+
+        with st.container(key="card_ev_mensal"):
+            st.markdown(f'<div class="titulo-card">{mes_nome} de {ano} · por dia</div>',
+                        unsafe_allow_html=True)
+            fig = go.Figure(go.Scatter(
+                x=eixo_x, y=eixo_y, mode="lines+markers", line_shape="spline",
+                line=dict(color=cor, width=4), marker=dict(size=6, color=cor),
+                fill="tozeroy", fillcolor=hex_rgba(cor, 0.18),
+                hovertemplate="Dia %{x}: %{y} " + unidade + "<extra></extra>",
+            ))
+            st.plotly_chart(estilizar(fig, "Dia do mês"), width="stretch",
+                            config={"displayModeBar": False})
+
+    else:
+        ano = st.selectbox("Ano", anos, key="ev_ano_a")
+        eixo_x = [m[:3] for m in MESES]
+        eixo_y = [total_mes(ano, m) for m in range(1, 13)]
+
+        total = sum(eixo_y)
+        meses_ativos = len([v for v in eixo_y if v > 0])
+        melhor = max(eixo_y)
+        mes_melhor = MESES[eixo_y.index(melhor)] if melhor > 0 else None
+        anterior = total_ano(ano - 1)
+
+        m1, m2 = st.columns(2)
+        m1.metric(f"Total ({unidade})", total, delta_texto(total, anterior))
+        m2.metric("Meses ativos", f"{meses_ativos}/12")
+        m3, m4 = st.columns(2)
+        m3.metric("Melhor mês", mes_melhor or "—")
+        m4.metric("Média por mês ativo",
+                  f"{total / meses_ativos:.1f}" if meses_ativos else "0")
+
+        with st.container(key="card_ev_anual"):
+            st.markdown(f'<div class="titulo-card">{ano} · por mês</div>',
+                        unsafe_allow_html=True)
+            fig = go.Figure(go.Bar(
+                x=eixo_x, y=eixo_y, marker=dict(color=cor),
+                hovertemplate="%{x}: %{y} " + unidade + "<extra></extra>",
+            ))
+            st.plotly_chart(estilizar(fig, ""), width="stretch",
+                            config={"displayModeBar": False})
+
+    st.stop()  # não mostra a tela Início nesta página
+    
 # ---------------- PÁGINA: HISTÓRICO ----------------
 if pagina == "historico":
     st.markdown("## 📜 Histórico")
