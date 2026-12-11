@@ -1,3 +1,5 @@
+from turtle import width
+
 import streamlit.components.v1 as components
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -231,6 +233,12 @@ button[kind="primary"] p, button[data-testid="stBaseButton-primary"] p { color: 
 .topbar-titulo { position: static !important; }
 .topbar-dir { position: static !important; }
 }
+.titulo-nivel { font-size: 0.7rem; color: #A0A0A0; font-weight: 400; letter-spacing: 0.04em; }
+.dica-premios { color: #A0A0A0; font-size: 0.75rem; margin-top: 0.7rem; }
+[class*="st-key-card_topo"] { position: relative; }
+.st-key-abrir_premios { position: absolute !important; inset: 0; z-index: 5; margin: 0 !important; }
+.st-key-abrir_premios, .st-key-abrir_premios > div, .st-key-abrir_premios button { width: 100% !important; height: 100% !important; }
+.st-key-abrir_premios button { opacity: 0; cursor: pointer; }
 </style>
 """
 CSS = (
@@ -306,16 +314,50 @@ for r in db.recorrentes_para_gerar(hoje, hoje_d.weekday()):
     db.adicionar_tarefa(objetivo_padrao(), r["titulo"], r["esforco"], "média", hoje)
     db.marcar_gerada(r["id"], hoje)
 
+# ---------------- ESTATÍSTICAS, DESCANSOS E NÍVEL ----------------
+minimo = int(cfg["minimo_streak"])
+maximo_desc = int(cfg["descanso_max"])
+
 # Na primeira vez, registra a data de início das penalidades
 if "penalidade_desde" not in cfg:
     db.salvar_config("penalidade_desde", hoje)
     cfg["penalidade_desde"] = hoje
 
-# Metas com prazo vencido viram "expiradas" e custam XP
+todas = db.listar_tarefas()
+contagem_por_dia = {}
+for t in todas:
+    if t["status"] == "concluída" and t["data_conclusao"]:
+        d = t["data_conclusao"]
+        contagem_por_dia[d] = contagem_por_dia.get(d, 0) + 1
+
+# Dias de descanso: protegem os dias que já terminaram
+primeira_vez = "descansos" not in cfg
+estoque = 1 if primeira_vez else int(cfg["descansos"])
+protegidos = {d for d in cfg.get("dias_protegidos", "").split(",") if d}
+ultimo_check = (date.fromisoformat(cfg["descanso_check"])
+                if cfg.get("descanso_check") else None)
+datas_com_prazo = {t["data_prevista"] for t in todas
+                   if t["status"] == "pendente" and t["data_prevista"]
+                   and t["data_prevista"] < hoje}
+
+estoque, protegidos, novos, novo_check = gam.processar_descansos(
+    hoje_d, ultimo_check, estoque, protegidos, contagem_por_dia,
+    datas_com_prazo, minimo,
+)
+for d in sorted(novos):
+    st.toast(f"🛡️ Um dia de descanso protegeu você em "
+             f"{date.fromisoformat(d).strftime('%d/%m')}")
+if primeira_vez or novos or novo_check.isoformat() != cfg.get("descanso_check"):
+    db.salvar_config("descansos", estoque)
+    db.salvar_config("dias_protegidos", ",".join(sorted(protegidos)[-365:]))
+    db.salvar_config("descanso_check", novo_check.isoformat())
+
+# Metas vencidas expiram (as dos dias protegidos não custam XP)
 expiradas = db.expirar_tarefas(
     hoje,
     {e: xp_da_tarefa(e) for e in ["fácil", "médio", "difícil"]},
     cfg["penalidade_desde"],
+    protegidos,
 )
 if expiradas:
     perdido = sum(x["xp"] for x in expiradas)
@@ -323,24 +365,38 @@ if expiradas:
 
 todas = db.listar_tarefas()
 concluidas = [t for t in todas if t["status"] == "concluída"]
-xp_total = max(0, sum(xp_da_tarefa(t["esforco"]) for t in concluidas) - db.total_xp_perdido())
-contagem_por_dia = {}
-for t in concluidas:
-    if t["data_conclusao"]:
-        d = t["data_conclusao"]
-        contagem_por_dia[d] = contagem_por_dia.get(d, 0) + 1
+xp_total = max(0, sum(xp_da_tarefa(t["esforco"]) for t in concluidas)
+               - db.total_xp_perdido())
 
-streak_atual, _ = gam.calcular_streaks(contagem_por_dia, int(cfg["minimo_streak"]), hoje_d)
+# Dias protegidos contam como dias cumpridos para a ofensiva
+contagem_streak = dict(contagem_por_dia)
+for d in protegidos:
+    contagem_streak[d] = max(contagem_streak.get(d, 0), minimo)
+streak_atual, _ = gam.calcular_streaks(contagem_streak, minimo, hoje_d)
+
 nivel, xp_no_nivel, xp_necessario = gam.calcular_nivel(
     xp_total, cfg["xp_base_nivel"], cfg["xp_incremento"]
 )
+titulo_nivel = gam.titulo_do_nivel(nivel, cfg["titulos_marcos"])
 
-if nivel > int(cfg.get("ultimo_nivel", "1")):
+# Prêmio por nível máximo inédito
+maior = int(cfg.get("maior_nivel", nivel))
+if nivel > maior:
+    ganho = gam.descansos_por_subida(maior, nivel)
+    novo_estoque = min(maximo_desc, estoque + ganho)
     st.balloons()
-    st.toast(f"🎊 Você subiu para o nível {nivel}!")
-if nivel != int(cfg.get("ultimo_nivel", "1")):
-    db.salvar_config("ultimo_nivel", nivel)
-
+    if novo_estoque > estoque:
+        st.toast(f"🎊 Nível {nivel}! +{novo_estoque - estoque} dia(s) de descanso 🛡️")
+    else:
+        st.toast(f"🎊 Nível {nivel}! Seu estoque de descansos já está cheio.")
+    if gam.titulo_do_nivel(nivel, cfg["titulos_marcos"]) != gam.titulo_do_nivel(
+            maior, cfg["titulos_marcos"]):
+        st.toast(f"🏅 Novo título: {titulo_nivel}")
+    estoque = novo_estoque
+    db.salvar_config("descansos", estoque)
+    db.salvar_config("maior_nivel", nivel)
+elif "maior_nivel" not in cfg:
+    db.salvar_config("maior_nivel", nivel)
 
 # ---------------- BARRA LATERAL ----------------
 if "pagina" not in st.session_state:
@@ -355,10 +411,7 @@ def ir_para(destino):
 nome = cfg["nome_usuario"]
 with st.sidebar:
     st.markdown(
-        f"""
-        <div class="avatar">{nome[:1].upper()}</div>
-        <div class="handle">@{nome.upper()}</div>
-        """,
+        f"""<div class="avatar">{nome[:1].upper()}</div><div class="handle">@{nome.upper()}<br><span class="titulo-nivel">🏅 {titulo_nivel}</span></div>""",
         unsafe_allow_html=True,
     )
     for pid, rotulo in [("inicio", "🏠  Início"), ("evolucao", "📈  Evolução"),
@@ -367,23 +420,11 @@ with st.sidebar:
         st.button(rotulo, key=f"nav_{pid}", on_click=ir_para,
                   args=(pid,), width="stretch")
 
-    # Destaque da aba ativa (só CSS)
     st.markdown(
-        f"""
-        <style>
-        .st-key-nav_{pagina} button {{
-            background: {tema['bg']} !important;
-            border: 1px solid {tema['borda']} !important;
-            border-left: 3px solid {cor} !important;
-            color: #F5F5F5 !important;
-        }}
-        </style>
-        """,
+        f"""<style>.st-key-nav_{pagina} button {{ background: {tema['bg']} !important; border: 1px solid {tema['borda']} !important; border-left: 3px solid {cor} !important; color: #F5F5F5 !important; }}</style>""",
         unsafe_allow_html=True,
     )
-
-    # Espaço para empurrar o ícone de personalizar para a base
-    st.markdown('<div style="height:34vh"></div>', unsafe_allow_html=True)
+    st.markdown('<div style="height:30vh"></div>', unsafe_allow_html=True)
 
     with st.popover("🎨 Configurações"):
         nova_cor = st.color_picker("Cor de destaque", cor)
@@ -392,11 +433,18 @@ with st.sidebar:
             if cfg["tema"] in TEMAS else 0,
         )
         novo_nome = st.text_input("Seu nome", nome)
-        if st.button("Salvar", type="primary"):
+        novo_max = st.number_input("Máx. de dias de descanso", 1, 10, maximo_desc)
+        novos_titulos = st.text_input(
+            "Títulos (nível:nome, separados por vírgula)", cfg["titulos_marcos"]
+        )
+        if st.button("Salvar", type="primary", key="salva_cfg"):
             db.salvar_config("cor_destaque", nova_cor)
             db.salvar_config("tema", novo_tema)
             db.salvar_config("nome_usuario", novo_nome.strip() or "Você")
+            db.salvar_config("descanso_max", novo_max)
+            db.salvar_config("titulos_marcos", novos_titulos.strip() or gam.TITULOS_PADRAO)
             st.rerun()
+
     if st.button("Sair", width="stretch"):
         st.session_state.clear()
         st.rerun()
@@ -405,7 +453,7 @@ with st.sidebar:
 TITULOS_PAGINA = {"inicio": "Início", "evolucao": "Evolução", "historico": "Histórico",
                   "rotinas": "Rotina", "notas": "Anotações"}
 st.markdown(
-    f"""<div class="topbar"><div class="tb-menu"></div><div class="topbar-titulo">{TITULOS_PAGINA.get(pagina, "Início")}</div><div class="topbar-dir">Nív {nivel} <span>🔥 {streak_atual}</span></div></div>""",
+    f"""<style>@media (max-width: 768px) {{ header[data-testid="stHeader"]::before {{ content: "{TITULOS_PAGINA.get(pagina, 'Início')}"; position: absolute; left: 0; right: 0; top: 0; line-height: 3.2rem; text-align: center; font-weight: 600; font-size: 1rem; color: #F5F5F5; pointer-events: none; }} header[data-testid="stHeader"]::after {{ content: "Nív {nivel}  🔥 {streak_atual}"; position: absolute; right: 0.9rem; top: 0; line-height: 3.2rem; font-weight: 600; font-size: 0.9rem; color: #F5F5F5; white-space: nowrap; pointer-events: none; }} }}</style>""",
     unsafe_allow_html=True,
 )
 
@@ -753,21 +801,51 @@ if pagina == "historico":
     st.stop()  # não mostra a tela Início nesta página
 
 # ---------------- TOPO: XP, NÍVEL, STREAK ----------------
-pct = int(100 * xp_no_nivel / xp_necessario)
-st.markdown(
-    f"""
-    <div class="card topo">
-      <div class="barra-wrap">
-        <div class="barra-info"><span>XP</span><span>{xp_no_nivel} / {xp_necessario}</span></div>
-        <div class="trilho"><div class="preenche" style="width:{pct}%"></div></div>
-      </div>
-      <div class="nivel">Nív {nivel}</div>
-      <div class="streak">🔥 {streak_atual}</div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
+@st.dialog("Prêmios e níveis")
+def dialogo_premios():
+    st.markdown(f"### Nível {nivel} · {titulo_nivel}")
+    st.progress(xp_no_nivel / xp_necessario)
+    st.caption(f"{xp_no_nivel}/{xp_necessario} XP para o nível {nivel + 1} · "
+               f"total {xp_total} XP")
 
+    st.markdown("**🛡️ Dias de descanso**")
+    st.markdown("🛡️ " * estoque + "▫️ " * max(0, maximo_desc - estoque))
+    st.caption("Protegem sua ofensiva e o XP das metas que vencem em um dia sem "
+               "cumprir o mínimo. São usados automaticamente.")
+
+    st.markdown("**Próximos prêmios**")
+    marcos = dict(gam.ler_titulos(cfg["titulos_marcos"]))
+    proximos = list(range(nivel + 1, nivel + 6))
+    futuros = [n for n in marcos if n > proximos[-1]]
+    if futuros:
+        proximos.append(futuros[0])
+    for n in proximos:
+        g = gam.descansos_por_nivel(n)
+        falta = gam.xp_para_nivel(n, cfg["xp_base_nivel"], cfg["xp_incremento"]) - xp_total
+        linha = f"**Nív {n}** · {'🛡️' * g} +{g} descanso(s)"
+        if n in marcos:
+            linha += f" · 🏅 {marcos[n]}"
+        st.markdown(linha + f"  \n<span style='color:#A0A0A0;font-size:0.75rem'>faltam {max(0, falta)} XP</span>",
+                    unsafe_allow_html=True)
+
+    st.markdown("**🏅 Títulos**")
+    for n, nome_t in gam.ler_titulos(cfg["titulos_marcos"]):
+        st.markdown(f"{'✅' if nivel >= n else '🔒'} Nív {n} · {nome_t}")
+
+    if protegidos:
+        st.markdown("**Últimos dias protegidos**")
+        ultimos = sorted(protegidos, reverse=True)[:5]
+        st.caption(" · ".join(date.fromisoformat(d).strftime("%d/%m") for d in ultimos))
+
+
+pct = int(100 * xp_no_nivel / xp_necessario)
+with st.container(key="card_topo"):
+    st.markdown(
+        f"""<div class="topo"><div class="barra-wrap"><div class="barra-info"><span>XP</span><span>{xp_no_nivel} / {xp_necessario}</span></div><div class="trilho"><div class="preenche" style="width:{pct}%"></div></div></div><div class="nivel">Nív {nivel}<br><span class="titulo-nivel">{titulo_nivel}</span></div><div class="streak">🔥 {streak_atual}</div></div><div class="dica-premios">🛡️ {estoque}/{maximo_desc} · toque para ver os prêmios ›</div>""",
+        unsafe_allow_html=True,
+    )
+    if st.button("\u200b", key="abrir_premios"):
+        dialogo_premios()
 
 # ---------------- CENTRO: METAS ATIVAS ----------------
 def ordem_meta(t):
