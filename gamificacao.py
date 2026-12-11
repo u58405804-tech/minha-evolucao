@@ -1,7 +1,10 @@
 from datetime import date, timedelta
 
 # Valores iniciais (o usuário muda depois em Configurações)
+TITULOS_PADRAO = "1:Iniciante,5:Aprendiz,10:Mestre do Progresso,20:Veterano,30:Lenda"
 PADRAO = {
+    "descanso_max": "3",
+    "titulos_marcos": TITULOS_PADRAO,
     "xp_base_nivel": "100",       # XP para sair do nível 1
     "xp_incremento": "50",        # quanto cada nível seguinte fica mais difícil
     "minimo_streak": "1",         # tarefas por dia para manter o streak
@@ -23,13 +26,77 @@ def calcular_nivel(xp, base, incremento):
     return nivel, restante, necessario
 
 
-def titulo_do_nivel(nivel, titulos_texto):
-    """Cada 5 níveis muda o título (ex.: Iniciante, Aprendiz...)."""
-    titulos = [t.strip() for t in titulos_texto.split(",") if t.strip()]
-    if not titulos:
-        return ""
-    indice = min((nivel - 1) // 5, len(titulos) - 1)
-    return titulos[indice]
+def ler_titulos(texto):
+    """Lê '1:Iniciante,5:Aprendiz' e devolve [(1, 'Iniciante'), (5, 'Aprendiz')]."""
+    marcos = []
+    for parte in (texto or "").split(","):
+        if ":" not in parte:
+            continue
+        n, nome = parte.split(":", 1)
+        try:
+            n = int(n.strip())
+        except ValueError:
+            continue
+        if n >= 1 and nome.strip():
+            marcos.append((n, nome.strip()))
+    return sorted(marcos) if marcos else ler_titulos(TITULOS_PADRAO)
+
+
+def titulo_do_nivel(nivel, texto):
+    atual = ""
+    for n, nome in ler_titulos(texto):
+        if nivel >= n:
+            atual = nome
+    return atual
+
+
+def xp_para_nivel(nivel, base, incremento):
+    """XP total acumulado necessário para chegar a esse nível."""
+    base = max(int(base), 1)
+    incremento = max(int(incremento), 0)
+    return sum(base + (k - 1) * incremento for k in range(1, nivel))
+
+
+def descansos_por_nivel(n):
+    return 1 + (1 if n % 5 == 0 else 0)
+
+
+def descansos_por_subida(de_nivel, para_nivel):
+    return sum(descansos_por_nivel(n) for n in range(de_nivel + 1, para_nivel + 1))
+
+
+def processar_descansos(hoje, ultimo_check, estoque, protegidos, contagem,
+                        datas_com_prazo, minimo):
+    """Gasta descansos nos dias que terminaram sem cumprir o mínimo.
+
+    Devolve (estoque, protegidos, novos_dias_protegidos, novo_ultimo_check).
+    """
+    ontem = hoje - timedelta(days=1)
+    protegidos = set(protegidos)
+    novos = []
+    if ultimo_check is None:  # primeira vez: não mexe no passado
+        return estoque, protegidos, novos, ontem
+
+    base = dict(contagem)
+    for p in protegidos:
+        base[p] = max(base.get(p, 0), minimo)
+
+    dia = max(ultimo_check + timedelta(days=1), ontem - timedelta(days=60))
+    while dia <= ontem:
+        iso = dia.isoformat()
+        if base.get(iso, 0) < minimo and estoque > 0:
+            # ofensiva que terminava no dia anterior
+            seq, d = 0, dia - timedelta(days=1)
+            while base.get(d.isoformat(), 0) >= minimo:
+                seq += 1
+                d -= timedelta(days=1)
+            if seq > 0 or iso in datas_com_prazo:
+                estoque -= 1
+                protegidos.add(iso)
+                base[iso] = minimo
+                novos.append(iso)
+        dia += timedelta(days=1)
+    return estoque, protegidos, novos, ontem
 
 
 def calcular_streaks(contagem_por_dia, minimo, hoje):
