@@ -498,8 +498,8 @@ header[data-testid="stHeader"] {{ display: flex !important; align-items: center 
 header[data-testid="stHeader"]::before {{ content: "{TITULOS_PAGINA.get(pagina, 'Início')}"; order: 2; flex: 1; text-align: center; font-weight: 600; font-size: 1rem; color: #F5F5F5; position: static !important; line-height: 1; }}
 header[data-testid="stHeader"]::after {{ content: "Nív {nivel} · {streak_atual}"; order: 3; flex: none; border: 1px solid {cor}; color: {cor}; border-radius: 999px; padding: 4px 10px; font-weight: 600; font-size: 0.8rem; white-space: nowrap; position: static !important; line-height: 1; }}
 header[data-testid="stHeader"] > * {{ order: 1; flex: none; }}
-[data-testid="stToolbar"], [data-testid="stMainMenu"], [data-testid="stAppDeployButton"], [data-testid="stDecoration"] {{ display: none !important; }}
-[data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"] {{ display: flex !important; visibility: visible !important; }}
+[data-testid="stMainMenu"], [data-testid="stAppDeployButton"], [data-testid="stToolbarActions"], [data-testid="stDecoration"] {{ display: none !important; }}
+[data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"], [data-testid="collapsedControl"], [data-testid="stToolbar"] {{ display: flex !important; visibility: visible !important; opacity: 1 !important; position: static !important; order: 1 !important; flex: none !important; color: {cor} !important; z-index: 999992; }}
 .block-container {{ padding-top: 4.2rem !important; }}
 }}
 </style>""",
