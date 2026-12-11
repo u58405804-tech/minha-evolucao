@@ -304,7 +304,7 @@ def reativar_tarefa(tarefa_id, novo_prazo):
 
 # ---------- PRAZOS E EXPIRAÇÃO ----------
 
-def expirar_tarefas(hoje, xp_por_esforco, penalidade_desde):
+def expirar_tarefas(hoje, xp_por_esforco, penalidade_desde, protegidos=()):
     """Marca como 'expirada' toda meta pendente cujo prazo já passou."""
     vencidas = _run(
         "SELECT * FROM tarefas WHERE usuario_id = %s AND status = 'pendente' "
@@ -314,7 +314,9 @@ def expirar_tarefas(hoje, xp_por_esforco, penalidade_desde):
     )
     resultado = []
     for t in vencidas:
-        xp = xp_por_esforco.get(t["esforco"], 0) if t["data_prevista"] >= penalidade_desde else 0
+        protegida = t["data_prevista"] in protegidos
+        antiga = t["data_prevista"] < penalidade_desde
+        xp = 0 if (protegida or antiga) else xp_por_esforco.get(t["esforco"], 0)
         _run(
             "UPDATE tarefas SET status = 'expirada', xp_perdido = %s WHERE id = %s",
             (xp, t["id"]),
