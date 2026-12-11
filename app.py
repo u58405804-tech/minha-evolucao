@@ -254,6 +254,33 @@ button[kind="primary"] p, button[data-testid="stBaseButton-primary"] p { color: 
 .m-badge { font-weight: 700; color: #F5F5F5; font-size: 0.9rem; }
 .m-premio { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: #F5F5F5; font-size: 0.85rem; }
 .m-falta { color: #A0A0A0; font-size: 0.75rem; text-align: right; white-space: nowrap; }
+.ev-titulo { color: #F5F5F5; font-size: 1.8rem; font-weight: 700; margin: 0 0 1rem 0; }
+[class*="st-key-seg_"] [data-testid="stButtonGroup"], [class*="st-key-seg_"] div[role="group"] { gap: 6px; flex-wrap: wrap; }
+[class*="st-key-seg_"] button { background: %CARD% !important; border: 1px solid %BORDA% !important; color: #A0A0A0 !important; border-radius: 999px !important; padding: 4px 16px !important; min-height: 2.2rem !important; }
+[class*="st-key-seg_"] button[aria-checked="true"], [class*="st-key-seg_"] button[kind="segmented_controlActive"], [class*="st-key-seg_"] button[data-testid="stBaseButton-segmented_controlActive"] { border: 1px solid %COR% !important; color: %COR% !important; background: %CARD% !important; }
+.kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0; }
+.kpi { background: %CARD%; border: 1px solid %BORDA%; border-radius: 10px; padding: 14px; min-width: 0; }
+.kpi-rot { color: #A0A0A0; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; }
+.kpi-val { color: #F5F5F5; font-size: 1.5rem; font-weight: 700; margin-top: 4px; white-space: nowrap; }
+.kpi-delta { color: %COR%; font-size: 0.72rem; margin-top: 2px; }
+@media (max-width: 768px) {
+.kpi-grid { grid-template-columns: repeat(2, 1fr); }
+.kpi-val { font-size: 1.3rem; }
+}
+.pg-titulo { color: #F5F5F5; font-size: 1.8rem; font-weight: 700; margin: 0; }
+.pg-sub { color: #A0A0A0; font-size: 0.9rem; margin: 2px 0 1rem 0; }
+.st-key-card_nova_rotina [data-testid="stWidgetLabel"] p, .st-key-card_nova_rotina label p { color: #B0B0B0 !important; font-size: 0.85rem !important; }
+.st-key-card_nova_rotina [data-testid="stForm"] { border: none !important; padding: 0 !important; }
+.st-key-dias_nova [data-testid="stButtonGroup"], [class*="st-key-dias_"] [data-testid="stButtonGroup"] { display: flex; flex-wrap: nowrap; gap: 6px; width: 100%; }
+[class*="st-key-dias_"] button { flex: 1; min-width: 0 !important; padding: 0 2px !important; min-height: 2.5rem !important; font-size: 0.78rem !important; background: %BG% !important; border: 1px solid %BORDA% !important; color: #A0A0A0 !important; border-radius: 10px !important; }
+[class*="st-key-dias_"] button[kind="pillsActive"], [class*="st-key-dias_"] button[data-testid="stBaseButton-pillsActive"] { background: %COR% !important; border-color: %COR% !important; color: #F5F5F5 !important; }
+.rot-nome { color: #F5F5F5; font-weight: 700; font-size: 1rem; }
+.rot-dias { color: #A0A0A0; font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rot-pausada { opacity: 0.45; }
+.xp-pilula { border: 1px solid %COR%; color: #F5A25E; border-radius: 999px; padding: 2px 9px; font-size: 0.72rem; font-weight: 600; white-space: nowrap; }
+[class*="st-key-ic_"] button { background: transparent !important; border: none !important; color: #A0A0A0 !important; min-height: 2rem !important; padding: 0 !important; }
+[class*="st-key-ic_"] button:hover { color: %COR% !important; }
+[class*="st-key-card_r_"] [data-testid="stToggle"] { justify-content: center; }
 </style>
 """
 CSS = (
@@ -580,73 +607,84 @@ if pagina == "notas":
 
 # ---------------- PÁGINA: ROTINAS ----------------
 if pagina == "rotinas":
-    st.markdown("## 🔁 Rotinas")
-    st.caption("Uma rotina cria sozinha uma meta no Início nos dias que você escolher.")
+    st.markdown('<div class="pg-titulo">Rotinas</div>'
+                '<div class="pg-sub">Metas que se criam sozinhas nos dias escolhidos.</div>',
+                unsafe_allow_html=True)
 
     def dias_para_texto(selecionados):
         return ",".join(str(DIAS_SEMANA.index(d)) for d in selecionados)
 
     with st.container(key="card_nova_rotina"):
         st.markdown('<div class="titulo-card">Nova rotina</div>', unsafe_allow_html=True)
-        with st.form("form_rotina", clear_on_submit=True):
+        with st.form("form_rotina", clear_on_submit=True, border=False):
             titulo_r = st.text_input("Nome da rotina", placeholder="Ex.: Academia")
-            r1, r2 = st.columns(2)
-            esforco_r = r1.selectbox(
+            esforco_r = st.selectbox(
                 "Esforço", ["fácil", "médio", "difícil"], index=1,
                 format_func=lambda e: f"{e} (+{xp_da_tarefa(e)} XP)",
             )
-            dias_r = r2.multiselect("Dias da semana", DIAS_SEMANA, default=DIAS_SEMANA)
-            if st.form_submit_button("Criar rotina", type="primary"):
+            st.markdown('<div style="color:#B0B0B0;font-size:0.85rem;margin-bottom:4px">'
+                        'Dias da semana</div>', unsafe_allow_html=True)
+            with st.container(key="dias_nova"):
+                dias_r = st.pills("Dias", DIAS_SEMANA, selection_mode="multi",
+                                  default=DIAS_SEMANA, key="pills_nova",
+                                  label_visibility="collapsed")
+            if st.form_submit_button("Criar rotina", type="primary", width="stretch"):
                 if titulo_r.strip() and dias_r:
-                    db.adicionar_recorrente(titulo_r.strip(), esforco_r, dias_para_texto(dias_r))
-                    st.session_state["msg"] = "Rotina criada 🔁"
+                    db.adicionar_recorrente(titulo_r.strip(), esforco_r,
+                                            dias_para_texto(dias_r))
+                    st.session_state["msg"] = "Rotina criada"
                     st.rerun()
                 else:
                     st.warning("Escreva um nome e escolha pelo menos um dia.")
 
     rotinas = db.listar_recorrentes()
     if not rotinas:
-        st.markdown('<div class="tarefa-feita" style="text-decoration:none">'
-                    "Nenhuma rotina ainda.</div>", unsafe_allow_html=True)
+        st.markdown('<div class="m-leg" style="margin-top:1rem">Nenhuma rotina ainda.</div>',
+                    unsafe_allow_html=True)
 
     for r in rotinas:
         idx = [int(x) for x in r["dias"].split(",") if x != ""]
         ativa = bool(r["ativa"])
+        classe = "" if ativa else "rot-pausada"
         with st.container(key=f"card_r_{r['id']}"):
-            c1, c2, c3, c4, c5 = st.columns([4.5, 1.4, 0.8, 0.8, 0.8],
+            c1, c2, c3, c4, c5 = st.columns([3.2, 1.3, 1, 0.8, 0.8],
                                             vertical_alignment="center")
-            estilo = "tarefa" if ativa else "tarefa-feita"
             c1.markdown(
-                f'<span class="{estilo}">{r["titulo"]}</span><br>'
-                f'<span style="color:#A0A0A0; font-size:0.78rem">'
-                f'{" · ".join(DIAS_SEMANA[i] for i in idx)}'
-                f'{"" if ativa else " · pausada"}</span>',
+                f'<div class="{classe}"><div class="rot-nome">{r["titulo"]}</div>'
+                f'<div class="rot-dias">{" · ".join(DIAS_SEMANA[i] for i in sorted(idx))}'
+                f'{"" if ativa else " · pausada"}</div></div>',
                 unsafe_allow_html=True,
             )
-            c2.markdown(f'<span class="xp-tag">+{xp_da_tarefa(r["esforco"])} XP</span>',
+            c2.markdown(f'<span class="xp-pilula">+{xp_da_tarefa(r["esforco"])} XP</span>',
                         unsafe_allow_html=True)
-            c3.button("⏸️" if ativa else "▶️", key=f"pa_{r['id']}",
-                      help="Pausar/retomar", on_click=db.alternar_recorrente,
-                      args=(r["id"],))
-            with c4.popover("✏️"):
-                novo_t = st.text_input("Nome", r["titulo"], key=f"rt_{r['id']}")
-                lista_esf = ["fácil", "médio", "difícil"]
-                novo_e = st.selectbox("Esforço", lista_esf,
-                                      index=lista_esf.index(r["esforco"]),
-                                      key=f"re_{r['id']}")
-                novos_d = st.multiselect("Dias", DIAS_SEMANA,
-                                         default=[DIAS_SEMANA[i] for i in idx],
-                                         key=f"rd_{r['id']}")
-                if st.button("Salvar", key=f"rs_{r['id']}", type="primary") and novos_d:
-                    db.atualizar_recorrente(r["id"], novo_t.strip() or r["titulo"],
-                                            novo_e, dias_para_texto(novos_d))
+            c3.toggle("Ativa", value=ativa, key=f"tg_{r['id']}",
+                      label_visibility="collapsed",
+                      on_change=db.alternar_recorrente, args=(r["id"],))
+            with c4.container(key=f"ic_ed_{r['id']}"):
+                with st.popover("\u200b", icon=":material/edit:"):
+                    novo_t = st.text_input("Nome", r["titulo"], key=f"rt_{r['id']}")
+                    lista_esf = ["fácil", "médio", "difícil"]
+                    novo_e = st.selectbox("Esforço", lista_esf,
+                                          index=lista_esf.index(r["esforco"]),
+                                          key=f"re_{r['id']}")
+                    with st.container(key=f"dias_ed_{r['id']}"):
+                        novos_d = st.pills("Dias", DIAS_SEMANA, selection_mode="multi",
+                                           default=[DIAS_SEMANA[i] for i in idx],
+                                           key=f"rd_{r['id']}",
+                                           label_visibility="collapsed")
+                    if st.button("Salvar", key=f"rs_{r['id']}", type="primary",
+                                 width="stretch") and novos_d:
+                        db.atualizar_recorrente(r["id"], novo_t.strip() or r["titulo"],
+                                                novo_e, dias_para_texto(novos_d))
+                        st.rerun()
+            with c5.container(key=f"ic_rm_{r['id']}"):
+                if st.button("\u200b", icon=":material/delete:", key=f"rx_{r['id']}",
+                             help="Excluir rotina"):
+                    db.apagar_recorrente(r["id"])
                     st.rerun()
-            if c5.button("🗑️", key=f"rx_{r['id']}", help="Apagar rotina"):
-                db.apagar_recorrente(r["id"])
-                st.rerun()
 
-    st.stop()  # não mostra a tela Início nesta página
-
+    st.stop()
+    
 # ---------------- PÁGINA: EVOLUÇÃO ----------------
 if pagina == "evolucao":
     import calendar
@@ -654,14 +692,17 @@ if pagina == "evolucao":
     MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
              "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
 
-    st.markdown("## 📈 Evolução")
-    modo = st.radio("Período", ["Mensal", "Anual"], horizontal=True,
-                    label_visibility="collapsed")
-    metrica = st.radio("Métrica", ["Tarefas concluídas", "XP ganho"], horizontal=True,
-                       label_visibility="collapsed")
+    st.markdown('<div class="ev-titulo">Evolução</div>', unsafe_allow_html=True)
+
+    with st.container(key="seg_periodo"):
+        modo = st.segmented_control("Período", ["Mensal", "Anual"], default="Mensal",
+                                    key="ev_modo", label_visibility="collapsed") or "Mensal"
+    with st.container(key="seg_metrica"):
+        metrica = st.segmented_control("Métrica", ["Tarefas concluídas", "XP ganho"],
+                                       default="Tarefas concluídas", key="ev_metrica",
+                                       label_visibility="collapsed") or "Tarefas concluídas"
     unidade = "tarefa(s)" if metrica == "Tarefas concluídas" else "XP"
 
-    # Soma por dia (tarefas ou XP, conforme a métrica)
     por_dia = {}
     for t in concluidas:
         d = t["data_conclusao"]
@@ -678,21 +719,32 @@ if pagina == "evolucao":
     def total_ano(ano):
         return sum(v for d, v in por_dia.items() if d.startswith(f"{ano}-"))
 
-    def estilizar(fig, titulo_x):
-        fig.update_layout(
-            height=280, margin=dict(l=0, r=0, t=10, b=0),
-            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-            showlegend=False, font=dict(color="#A0A0A0"),
-            xaxis=dict(showgrid=False, showline=False, fixedrange=True, title=titulo_x),
-            yaxis=dict(showgrid=True, gridcolor=tema["borda"], zeroline=False,
-                       fixedrange=True, rangemode="tozero"),
-        )
-        return fig
-
     def delta_texto(atual, anterior):
         if anterior == 0:
-            return None
-        return f"{(atual - anterior) / anterior * 100:+.0f}% vs. anterior"
+            return ""
+        return f'<div class="kpi-delta">{(atual - anterior) / anterior * 100:+.0f}% vs. anterior</div>'
+
+    def kpis(itens):
+        html = "".join(
+            f'<div class="kpi"><div class="kpi-rot">{r}</div>'
+            f'<div class="kpi-val">{v}</div>{extra}</div>'
+            for r, v, extra in itens
+        )
+        st.markdown(f'<div class="kpi-grid">{html}</div>', unsafe_allow_html=True)
+
+    def estilizar(fig, grade_y=True):
+        fig.update_layout(
+            height=300, margin=dict(l=0, r=0, t=10, b=0),
+            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+            showlegend=False, font=dict(color="#A0A0A0"),
+            hoverlabel=dict(bgcolor="#161616", bordercolor="#262626",
+                            font=dict(color="#F5F5F5")),
+            xaxis=dict(showgrid=False, showline=False, zeroline=False, fixedrange=True),
+            yaxis=dict(showgrid=grade_y, gridcolor="rgba(255,255,255,0.05)",
+                       zeroline=False, showline=False, fixedrange=True,
+                       rangemode="tozero", tickformat="d"),
+        )
+        return fig
 
     if modo == "Mensal":
         s1, s2 = st.columns(2)
@@ -707,31 +759,52 @@ if pagina == "evolucao":
 
         total = sum(eixo_y)
         dias_ativos = len([v for v in eixo_y if v > 0])
-        melhor = max(eixo_y) if eixo_y else 0
+        melhor = max(eixo_y)
         dia_melhor = eixo_x[eixo_y.index(melhor)] if melhor > 0 else None
         ano_ant, mes_ant = (ano - 1, 12) if mes == 1 else (ano, mes - 1)
-        anterior = total_mes(ano_ant, mes_ant)
 
-        m1, m2 = st.columns(2)
-        m1.metric(f"Total ({unidade})", total, delta_texto(total, anterior))
-        m2.metric("Dias ativos", f"{dias_ativos}/{n_dias}")
-        m3, m4 = st.columns(2)
-        m3.metric("Melhor dia", f"dia {dia_melhor}" if dia_melhor else "—")
-        m4.metric("Média por dia ativo",
-                  f"{total / dias_ativos:.1f}" if dias_ativos else "0")
+        kpis([
+            (f"Total ({unidade})", total, delta_texto(total, total_mes(ano_ant, mes_ant))),
+            ("Dias ativos", f"{dias_ativos}/{n_dias}", ""),
+            ("Melhor dia", f"dia {dia_melhor}" if dia_melhor else "—", ""),
+            ("Média/dia ativo", f"{total / dias_ativos:.1f}" if dias_ativos else "0", ""),
+        ])
+
+        com_ativ = [(x, y) for x, y in zip(eixo_x, eixo_y) if y > 0]
+        prot_dias = [d for d in eixo_x
+                     if f"{ano}-{mes:02d}-{d:02d}" in protegidos]
 
         with st.container(key="card_ev_mensal"):
             st.markdown(f'<div class="titulo-card">{mes_nome} de {ano} · por dia</div>',
                         unsafe_allow_html=True)
-            fig = go.Figure(go.Scatter(
-                x=eixo_x, y=eixo_y, mode="lines+markers", line_shape="spline",
-                line=dict(color=cor, width=4), marker=dict(size=6, color=cor),
+            fig = go.Figure()
+            fig.add_trace(go.Scatter(
+                x=eixo_x, y=eixo_y, mode="lines", line_shape="spline",
+                line=dict(color=cor, width=3, smoothing=0.6),
                 fill="tozeroy", fillcolor=hex_rgba(cor, 0.18),
                 hovertemplate="Dia %{x}: %{y} " + unidade + "<extra></extra>",
             ))
-            st.plotly_chart(estilizar(fig, "Dia do mês"), width="stretch",
-                            config={"displayModeBar": False})
-
+            if com_ativ:
+                fig.add_trace(go.Scatter(
+                    x=[p[0] for p in com_ativ], y=[p[1] for p in com_ativ],
+                    mode="markers", marker=dict(size=7, color=cor,
+                                                line=dict(width=2, color="#161616")),
+                    hovertemplate="Dia %{x}: %{y} " + unidade + "<extra></extra>",
+                ))
+            if prot_dias:
+                fig.add_trace(go.Scatter(
+                    x=prot_dias, y=[0] * len(prot_dias), mode="markers",
+                    marker=dict(size=11, symbol="diamond-open", color=cor,
+                                line=dict(width=2, color=cor)),
+                    hovertemplate="Dia %{x}: dia de descanso<extra></extra>",
+                ))
+            fig = estilizar(fig)
+            fig.update_xaxes(dtick=1 if n_dias <= 16 else 5)
+            st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
+            if prot_dias:
+                st.markdown(
+                    f'<div class="m-leg">{icone("escudo", cor, 13)} Losango = dia de descanso</div>',
+                    unsafe_allow_html=True)
     else:
         ano = st.selectbox("Ano", anos, key="ev_ano_a")
         eixo_x = [m[:3] for m in MESES]
@@ -740,16 +813,14 @@ if pagina == "evolucao":
         total = sum(eixo_y)
         meses_ativos = len([v for v in eixo_y if v > 0])
         melhor = max(eixo_y)
-        mes_melhor = MESES[eixo_y.index(melhor)] if melhor > 0 else None
-        anterior = total_ano(ano - 1)
+        mes_melhor = MESES[eixo_y.index(melhor)][:3] if melhor > 0 else "—"
 
-        m1, m2 = st.columns(2)
-        m1.metric(f"Total ({unidade})", total, delta_texto(total, anterior))
-        m2.metric("Meses ativos", f"{meses_ativos}/12")
-        m3, m4 = st.columns(2)
-        m3.metric("Melhor mês", mes_melhor or "—")
-        m4.metric("Média por mês ativo",
-                  f"{total / meses_ativos:.1f}" if meses_ativos else "0")
+        kpis([
+            (f"Total ({unidade})", total, delta_texto(total, total_ano(ano - 1))),
+            ("Meses ativos", f"{meses_ativos}/12", ""),
+            ("Melhor mês", mes_melhor, ""),
+            ("Média/mês ativo", f"{total / meses_ativos:.1f}" if meses_ativos else "0", ""),
+        ])
 
         with st.container(key="card_ev_anual"):
             st.markdown(f'<div class="titulo-card">{ano} · por mês</div>',
@@ -758,10 +829,10 @@ if pagina == "evolucao":
                 x=eixo_x, y=eixo_y, marker=dict(color=cor),
                 hovertemplate="%{x}: %{y} " + unidade + "<extra></extra>",
             ))
-            st.plotly_chart(estilizar(fig, ""), width="stretch",
+            st.plotly_chart(estilizar(fig), width="stretch",
                             config={"displayModeBar": False})
 
-    st.stop()  # não mostra a tela Início nesta página
+    st.stop()
     
 # ---------------- PÁGINA: HISTÓRICO ----------------
 if pagina == "historico":
