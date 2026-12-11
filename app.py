@@ -238,6 +238,22 @@ button[kind="primary"] p, button[data-testid="stBaseButton-primary"] p { color: 
 .st-key-abrir_premios { position: absolute !important; inset: 0; z-index: 5; margin: 0 !important; }
 .st-key-abrir_premios, .st-key-abrir_premios > div, .st-key-abrir_premios button { width: 100% !important; height: 100% !important; }
 .st-key-abrir_premios button { opacity: 0; cursor: pointer; }
+.m-card { background: %CARD%; border: 1px solid %BORDA%; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+.m-linha { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.m-nivel { font-size: 1.5rem; font-weight: 700; color: #F5F5F5; }
+.m-pilula { border: 1px solid %BORDA%; color: #A0A0A0; border-radius: 999px; padding: 2px 10px; font-size: 0.75rem; }
+.m-pilula-cor { border: 1px solid %COR%; color: %COR%; border-radius: 999px; padding: 2px 10px; font-size: 0.72rem; white-space: nowrap; }
+.m-trilho { height: 8px; background: %BG%; border: 1px solid %BORDA%; border-radius: 999px; overflow: hidden; margin: 12px 0 8px 0; }
+.m-preenche { height: 100%; background: %COR%; border-radius: 999px; }
+.m-leg { color: #A0A0A0; font-size: 0.78rem; }
+.m-titulo { color: #F5F5F5; font-weight: 600; font-size: 0.95rem; display: flex; align-items: center; gap: 8px; }
+.m-contador { color: %COR%; font-weight: 700; font-size: 0.95rem; }
+.m-slots { display: flex; gap: 8px; margin: 12px 0; }
+.m-sec { color: #A0A0A0; font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; margin: 16px 0 8px 0; }
+.m-prox { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 10px; background: %CARD%; border: 1px solid %BORDA%; border-radius: 10px; padding: 10px 12px; margin-bottom: 6px; }
+.m-badge { font-weight: 700; color: #F5F5F5; font-size: 0.9rem; }
+.m-premio { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: #F5F5F5; font-size: 0.85rem; }
+.m-falta { color: #A0A0A0; font-size: 0.75rem; text-align: right; white-space: nowrap; }
 </style>
 """
 CSS = (
@@ -246,6 +262,30 @@ CSS = (
     .replace("%COR%", cor)
 )
 st.markdown(CSS, unsafe_allow_html=True)
+
+# ---------------- ÍCONES SVG ----------------
+def icone(nome, cor_icone="#A0A0A0", tam=16):
+    caminhos = {
+        "escudo": '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>',
+        "chama": '<path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/>',
+        "medalha": '<circle cx="12" cy="9" r="5"/><path d="M9 13.5L7.5 21 12 18.5 16.5 21 15 13.5"/>',
+        "cadeado": '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+        "check": '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    }
+    return (f'<svg width="{tam}" height="{tam}" viewBox="0 0 24 24" fill="none" '
+            f'stroke="{cor_icone}" stroke-width="1.6" stroke-linecap="round" '
+            f'stroke-linejoin="round" style="vertical-align:middle">{caminhos[nome]}</svg>')
+
+
+def slot_escudo(cheio):
+    """Slot retangular: preenchido na cor de destaque ou só com contorno."""
+    if cheio:
+        fundo, borda, traco = cor, cor, "#0D0D0D"
+    else:
+        fundo, borda, traco = "transparent", tema["borda"], "#404040"
+    return (f'<div style="flex:1;height:46px;border-radius:10px;background:{fundo};'
+            f'border:1px solid {borda};display:flex;align-items:center;'
+            f'justify-content:center">{icone("escudo", traco, 22)}</div>')
 
 # ---------------- FUNÇÕES AUXILIARES ----------------
 def xp_da_tarefa(esforco):
@@ -452,7 +492,17 @@ with st.sidebar:
 TITULOS_PAGINA = {"inicio": "Início", "evolucao": "Evolução", "historico": "Histórico",
                   "rotinas": "Rotina", "notas": "Anotações"}
 st.markdown(
-    f"""<style>@media (max-width: 768px) {{ header[data-testid="stHeader"]::before {{ content: "{TITULOS_PAGINA.get(pagina, 'Início')}"; position: absolute; left: 0; right: 0; top: 0; line-height: 3.2rem; text-align: center; font-weight: 600; font-size: 1rem; color: #F5F5F5; pointer-events: none; }} header[data-testid="stHeader"]::after {{ content: "Nív {nivel}  🔥 {streak_atual}"; position: absolute; right: 0.9rem; top: 0; line-height: 3.2rem; font-weight: 600; font-size: 0.9rem; color: #F5F5F5; white-space: nowrap; pointer-events: none; }} }}</style>""",
+    f"""<style>
+@media (max-width: 768px) {{
+header[data-testid="stHeader"] {{ display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 12px !important; padding: 0 12px !important; height: 3.2rem !important; background: {tema['card']} !important; border-bottom: 1px solid {tema['borda']} !important; }}
+header[data-testid="stHeader"]::before {{ content: "{TITULOS_PAGINA.get(pagina, 'Início')}"; order: 2; flex: 1; text-align: center; font-weight: 600; font-size: 1rem; color: #F5F5F5; position: static !important; line-height: 1; }}
+header[data-testid="stHeader"]::after {{ content: "Nív {nivel} · {streak_atual}"; order: 3; flex: none; border: 1px solid {cor}; color: {cor}; border-radius: 999px; padding: 4px 10px; font-weight: 600; font-size: 0.8rem; white-space: nowrap; position: static !important; line-height: 1; }}
+header[data-testid="stHeader"] > * {{ order: 1; flex: none; }}
+[data-testid="stToolbar"], [data-testid="stMainMenu"], [data-testid="stAppDeployButton"], [data-testid="stDecoration"] {{ display: none !important; }}
+[data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"] {{ display: flex !important; visibility: visible !important; }}
+.block-container {{ padding-top: 4.2rem !important; }}
+}}
+</style>""",
     unsafe_allow_html=True,
 )
 
@@ -802,39 +852,58 @@ if pagina == "historico":
 # ---------------- TOPO: XP, NÍVEL, STREAK ----------------
 @st.dialog("Prêmios e níveis")
 def dialogo_premios():
-    st.markdown(f"### Nível {nivel} · {titulo_nivel}")
-    st.progress(xp_no_nivel / xp_necessario)
-    st.caption(f"{xp_no_nivel}/{xp_necessario} XP para o nível {nivel + 1} · "
-               f"total {xp_total} XP")
+    pct_m = int(100 * xp_no_nivel / xp_necessario)
 
-    st.markdown("**🛡️ Dias de descanso**")
-    st.markdown("🛡️ " * estoque + "▫️ " * max(0, maximo_desc - estoque))
-    st.caption("Protegem sua ofensiva e o XP das metas que vencem em um dia sem "
-               "cumprir o mínimo. São usados automaticamente.")
+    # Bloco 1: status atual
+    st.markdown(
+        f"""<div class="m-card"><div class="m-linha"><div style="display:flex;align-items:center;gap:10px"><span class="m-nivel">Nível {nivel}</span><span class="m-pilula">{titulo_nivel}</span></div></div><div class="m-trilho"><div class="m-preenche" style="width:{pct_m}%"></div></div><div class="m-leg">{xp_no_nivel} / {xp_necessario} XP para o Nível {nivel + 1}</div></div>""",
+        unsafe_allow_html=True,
+    )
 
-    st.markdown("**Próximos prêmios**")
+    # Bloco 2: dias de descanso
+    slots = "".join(slot_escudo(i < estoque) for i in range(maximo_desc))
+    st.markdown(
+        f"""<div class="topo"><div class="barra-wrap"><div class="barra-info"><span>XP</span><span>{xp_no_nivel} / {xp_necessario}</span></div><div class="trilho"><div class="preenche" style="width:{pct}%"></div></div></div><div class="nivel">Nív {nivel}<br><span class="titulo-nivel">{titulo_nivel}</span></div><div class="streak">{icone("chama", cor, 18)} {streak_atual}</div></div><div class="dica-premios">{icone("escudo", "#A0A0A0", 13)} {estoque}/{maximo_desc} &nbsp;·&nbsp; toque para ver os prêmios ›</div>""",
+        unsafe_allow_html=True,
+    )
+
+    # Bloco 3: próximos níveis
+    st.markdown('<div class="m-sec">Próximos níveis</div>', unsafe_allow_html=True)
     marcos = dict(gam.ler_titulos(cfg["titulos_marcos"]))
-    proximos = list(range(nivel + 1, nivel + 6))
+    proximos = list(range(nivel + 1, nivel + 5))
     futuros = [n for n in marcos if n > proximos[-1]]
     if futuros:
         proximos.append(futuros[0])
+    linhas = ""
     for n in proximos:
         g = gam.descansos_por_nivel(n)
-        falta = gam.xp_para_nivel(n, cfg["xp_base_nivel"], cfg["xp_incremento"]) - xp_total
-        linha = f"**Nív {n}** · {'🛡️' * g} +{g} descanso(s)"
+        falta = max(0, gam.xp_para_nivel(n, cfg["xp_base_nivel"],
+                                         cfg["xp_incremento"]) - xp_total)
+        premio = f'{icone("escudo", cor, 16)} +{g} Descanso'
         if n in marcos:
-            linha += f" · 🏅 {marcos[n]}"
-        st.markdown(linha + f"  \n<span style='color:#A0A0A0;font-size:0.75rem'>faltam {max(0, falta)} XP</span>",
-                    unsafe_allow_html=True)
+            premio += f' <span class="m-pilula-cor">Título: {marcos[n]}</span>'
+        linhas += (f'<div class="m-prox"><div class="m-badge">Nív {n}</div>'
+                   f'<div class="m-premio">{premio}</div>'
+                   f'<div class="m-falta">Faltam {falta} XP</div></div>')
+    st.markdown(linhas, unsafe_allow_html=True)
 
-    st.markdown("**🏅 Títulos**")
+    # Títulos
+    st.markdown('<div class="m-sec">Títulos</div>', unsafe_allow_html=True)
+    tit = ""
     for n, nome_t in gam.ler_titulos(cfg["titulos_marcos"]):
-        st.markdown(f"{'✅' if nivel >= n else '🔒'} Nív {n} · {nome_t}")
+        ok = nivel >= n
+        ic = icone("check", cor, 16) if ok else icone("cadeado", "#404040", 16)
+        cor_txt = "#F5F5F5" if ok else "#A0A0A0"
+        tit += (f'<div class="m-prox"><div class="m-badge">Nív {n}</div>'
+                f'<div class="m-premio" style="color:{cor_txt}">{icone("medalha", cor if ok else "#404040", 16)} {nome_t}</div>'
+                f'<div>{ic}</div></div>')
+    st.markdown(tit, unsafe_allow_html=True)
 
     if protegidos:
-        st.markdown("**Últimos dias protegidos**")
         ultimos = sorted(protegidos, reverse=True)[:5]
-        st.caption(" · ".join(date.fromisoformat(d).strftime("%d/%m") for d in ultimos))
+        datas = " · ".join(date.fromisoformat(d).strftime("%d/%m") for d in ultimos)
+        st.markdown(f'<div class="m-sec">Últimos dias protegidos</div><div class="m-leg">{datas}</div>',
+                    unsafe_allow_html=True)
 
 
 pct = int(100 * xp_no_nivel / xp_necessario)
