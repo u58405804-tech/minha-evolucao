@@ -130,6 +130,7 @@ def _criar_uma_vez():
             ativa INTEGER DEFAULT 1,
             ultima_geracao TEXT,
             usuario_id INTEGER NOT NULL)""",
+        "ALTER TABLE anotacoes ADD COLUMN IF NOT EXISTS cor TEXT",
         "CREATE INDEX IF NOT EXISTS i_tarefas_u ON tarefas (usuario_id, status)",
         "CREATE INDEX IF NOT EXISTS i_notas_u ON anotacoes (usuario_id)",
     ]
@@ -336,10 +337,11 @@ def total_xp_perdido():
 
 # ---------- ANOTAÇÕES ----------
 
-def adicionar_anotacao(data, texto, area_id=None):
+def adicionar_anotacao(data, texto, area_id=None, cor=None):
     _run(
-        "INSERT INTO anotacoes (data, texto, area_id, usuario_id) VALUES (%s, %s, %s, %s)",
-        (data, texto, area_id, _uid()),
+        "INSERT INTO anotacoes (data, texto, area_id, cor, usuario_id) "
+        "VALUES (%s, %s, %s, %s, %s)",
+        (data, texto, area_id, cor, _uid()),
     )
 
 
@@ -353,13 +355,12 @@ def listar_anotacoes(busca="", area_id=None, ordem="recentes"):
     sql += f" ORDER BY fixada DESC, data {direcao}, id {direcao}"
     return _run(sql, params, "all")
 
-
-def atualizar_anotacao(nota_id, texto, area_id=None):
+def atualizar_anotacao(nota_id, texto, area_id=None, cor=None):
     _run(
-        "UPDATE anotacoes SET texto = %s, area_id = %s WHERE id = %s AND usuario_id = %s",
-        (texto, area_id, nota_id, _uid()),
+        "UPDATE anotacoes SET texto = %s, area_id = %s, cor = %s "
+        "WHERE id = %s AND usuario_id = %s",
+        (texto, area_id, cor, nota_id, _uid()),
     )
-
 
 def alternar_fixada(nota_id):
     _run(
