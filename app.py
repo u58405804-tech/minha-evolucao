@@ -281,6 +281,36 @@ button[kind="primary"] p, button[data-testid="stBaseButton-primary"] p { color: 
 [class*="st-key-ic_"] button { background: transparent !important; border: none !important; color: #A0A0A0 !important; min-height: 2rem !important; padding: 0 !important; }
 [class*="st-key-ic_"] button:hover { color: %COR% !important; }
 [class*="st-key-card_r_"] [data-testid="stToggle"] { justify-content: center; }
+.hist-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 6px 0 16px 0; }
+.hist-kpi { background: %CARD%; border: 1px solid %BORDA%; border-radius: 10px; padding: 12px; min-width: 0; }
+.hist-kpi .kpi-rot { white-space: normal; letter-spacing: 0.06em; }
+.hist-kpi .kpi-val { font-size: 1.4rem; }
+[class*="st-key-seg_hist"] button { background: %CARD% !important; border: 1px solid %BORDA% !important; color: #A0A0A0 !important; border-radius: 999px !important; padding: 4px 16px !important; min-height: 2.2rem !important; }
+[class*="st-key-seg_hist"] button[aria-checked="true"], [class*="st-key-seg_hist"] button[kind="segmented_controlActive"], [class*="st-key-seg_hist"] button[data-testid="stBaseButton-segmented_controlActive"] { border: 1px solid %COR% !important; color: %COR% !important; }
+.st-key-busca_hist input:focus { border-color: %COR% !important; box-shadow: none !important; }
+.st-key-busca_hist div[data-baseweb="input"]:focus-within { border-color: %COR% !important; }
+.h-linha { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.h-ic { flex: none; display: flex; }
+.h-nome { color: #F5F5F5; font-weight: 700; font-size: 0.95rem; overflow-wrap: anywhere; }
+.h-data { color: #A0A0A0; font-size: 0.75rem; }
+.xp-pilula-off { border: 1px solid %BORDA%; color: #A0A0A0; border-radius: 999px; padding: 2px 9px; font-size: 0.72rem; font-weight: 600; white-space: nowrap; }
+[class*="st-key-hist_ic_"] button { background: transparent !important; border: 1px solid %BORDA% !important; color: #A0A0A0 !important; min-height: 2.2rem !important; min-width: 2.2rem !important; padding: 0 !important; border-radius: 10px !important; }
+[class*="st-key-hist_ic_"] button:hover { color: %COR% !important; border-color: %COR% !important; }
+button[data-testid="stBaseButton-primaryFormSubmit"] { background: %COR% !important; color: #F5F5F5 !important; border: none !important; border-radius: 10px !important; font-weight: 700 !important; }
+button[data-testid="stBaseButton-primaryFormSubmit"] p { color: #F5F5F5 !important; font-weight: 700 !important; }
+button[data-testid="stBaseButton-primaryFormSubmit"]:hover { filter: brightness(1.1); }
+.st-key-card_nova_nota [data-testid="stForm"] { border: none !important; padding: 0 !important; }
+.linha-div { border-top: 1px solid %BORDA%; margin: 18px 0 14px 0; }
+.sub-notas { color: #A0A0A0; font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.st-key-busca_notas input:focus { border-color: %COR% !important; box-shadow: none !important; }
+[class*="st-key-card_n_"] { padding: 14px !important; margin-bottom: 10px !important; border-radius: 12px !important; }
+[class*="st-key-card_n_"] [data-testid="stVerticalBlock"] { gap: 0.4rem; }
+.n-data { color: #808080; font-size: 0.78rem; }
+.n-texto { color: #F5F5F5; font-size: 0.95rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+[class*="st-key-nic_"] button { background: transparent !important; border: none !important; color: #808080 !important; min-height: 1.8rem !important; height: 1.8rem; padding: 0 !important; }
+[class*="st-key-nic_"] button:hover { color: %COR% !important; }
+[class*="st-key-seg_cornota"] button { background: %BG% !important; border: 1px solid %BORDA% !important; color: #A0A0A0 !important; border-radius: 999px !important; padding: 2px 12px !important; min-height: 2rem !important; font-size: 0.78rem !important; }
+[class*="st-key-seg_cornota"] button[kind="pillsActive"], [class*="st-key-seg_cornota"] button[data-testid="stBaseButton-pillsActive"] { border-color: %COR% !important; color: %COR% !important; }
 </style>
 """
 CSS = (
@@ -293,6 +323,8 @@ st.markdown(CSS, unsafe_allow_html=True)
 # ---------------- ÍCONES SVG ----------------
 def icone(nome, cor_icone="#A0A0A0", tam=16):
     caminhos = {
+        "relogio": '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+        "desfazer": '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
         "escudo": '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/>',
         "chama": '<path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/>',
         "medalha": '<circle cx="12" cy="9" r="5"/><path d="M9 13.5L7.5 21 12 18.5 16.5 21 15 13.5"/>',
@@ -535,50 +567,52 @@ header[data-testid="stHeader"] > * {{ order: 1; flex: none; }}
 
 # ---------------- PÁGINA: ANOTAÇÕES ----------------
 if pagina == "notas":
-    st.markdown(
-        f"""
-        <style>
-        .st-key-nota_nova div[data-baseweb="textarea"],
-        .st-key-nota_nova textarea {{ background: {tema['card']} !important; }}
-        .st-key-nota_nova div[data-baseweb="textarea"] {{
-            border: 1px solid {tema['borda']} !important;
-        }}
-        [class*="st-key-card_n_"] {{ margin-bottom: 1rem; }}
-        [class*="st-key-card_n_"] button {{
-            background: transparent; border: none; color: #A0A0A0;
-        }}
-        [class*="st-key-card_n_"] button:hover {{ color: #F5F5F5; }}
-        .nota-data {{ color: #A0A0A0; font-size: 0.75rem; letter-spacing: 0.1em;
-                      margin-bottom: 0.6rem; }}
-        .linha {{ border-top: 1px solid {tema['borda']}; margin: 0.3rem 0 1.4rem 0; }}
-        </style>
-        """,
-        unsafe_allow_html=True,
-    )
+    import html as _html
 
-    # Topo: título + criação rápida
-    st.markdown("## Anotações")
-    with st.container(key="nota_nova"):
+    CORES_NOTA = {"Destaque": None, "Cinza": "#8A8F98", "Azul": "#5B8DEF",
+                  "Verde": "#4CAF8E", "Roxo": "#9B7EDE", "Dourado": "#C9A227"}
+    nome_da_cor = {v: k for k, v in CORES_NOTA.items()}
+
+    st.markdown('<div class="pg-titulo">Anotações</div>', unsafe_allow_html=True)
+
+    with st.container(key="card_nova_nota"):
         with st.form("form_nota", clear_on_submit=True, border=False):
-            c1, c2 = st.columns([5, 1.3], vertical_alignment="bottom")
-            texto_novo = c1.text_area(
-                "Nova nota", height=110, label_visibility="collapsed",
+            texto_novo = st.text_area(
+                "Nova nota", height=100, label_visibility="collapsed",
                 placeholder="Escreva sua nota aqui...",
             )
-            enviar = c2.form_submit_button("Criar Nota", type="primary", width="stretch")
+            f1, f2 = st.columns([3, 1.3], vertical_alignment="center")
+            with f1.container(key="seg_cornota_nova"):
+                cor_escolhida = st.pills("Cor", list(CORES_NOTA), default="Destaque",
+                                         key="pills_cor_nova",
+                                         label_visibility="collapsed") or "Destaque"
+            enviar = f2.form_submit_button("Criar Nota", type="primary", width="stretch")
             if enviar and texto_novo.strip():
-                db.adicionar_anotacao(hoje, texto_novo.strip())
-                st.session_state["msg"] = "Nota criada ✍️"
+                db.adicionar_anotacao(hoje, texto_novo.strip(), None,
+                                      CORES_NOTA[cor_escolhida])
+                st.session_state["msg"] = "Nota criada"
                 st.rerun()
 
-    # Base: lista salva
-    notas = db.listar_anotacoes()
-    st.markdown("### Anotações")
-    st.markdown('<div class="linha"></div>', unsafe_allow_html=True)
+    st.markdown('<div class="linha-div"></div>', unsafe_allow_html=True)
+
+    h1, h2 = st.columns([1.2, 1], vertical_alignment="center")
+    with h2.container(key="busca_notas"):
+        busca = st.text_input("Buscar", placeholder="Buscar...",
+                              label_visibility="collapsed")
+    notas = db.listar_anotacoes(busca.strip())
+    h1.markdown(f'<div class="sub-notas">Notas salvas ({len(notas)})</div>',
+                unsafe_allow_html=True)
+
+    # Borda lateral de cada nota (cor própria ou a cor de destaque)
+    css_notas = "".join(
+        f'.st-key-card_n_{n["id"]} {{ border-left: 3px solid {n.get("cor") or cor} !important; }}'
+        for n in notas
+    )
+    if css_notas:
+        st.markdown(f"<style>{css_notas}</style>", unsafe_allow_html=True)
 
     if not notas:
-        st.markdown('<div class="tarefa-feita" style="text-decoration:none">'
-                    "Nenhuma nota ainda. Escreva a primeira acima.</div>",
+        st.markdown('<div class="m-leg" style="margin-top:1rem">Nenhuma nota encontrada.</div>',
                     unsafe_allow_html=True)
 
     for n in notas:
@@ -588,22 +622,34 @@ if pagina == "notas":
             data_bonita = n["data"]
 
         with st.container(key=f"card_n_{n['id']}"):
-            st.markdown(f'<div class="nota-data">{data_bonita}</div>',
-                        unsafe_allow_html=True)
-            st.markdown(n["texto"].replace("\n", "  \n"))
-            _, b1, b2 = st.columns([8, 1, 1])
-            with b1.popover("✏️"):
-                editado = st.text_area("Editar", n["texto"], key=f"ed_{n['id']}",
-                                       label_visibility="collapsed")
-                if st.button("Salvar alteração", key=f"se_{n['id']}", type="primary") \
-                        and editado.strip():
-                    db.atualizar_anotacao(n["id"], editado.strip(), n["area_id"])
-                    st.rerun()
-            if b2.button("🗑️", key=f"ap_{n['id']}", help="Apagar"):
-                db.apagar_anotacao(n["id"])
-                st.rerun()
+            c1, c2, c3 = st.columns([6, 0.8, 0.8], vertical_alignment="center")
+            c1.markdown(f'<span class="n-data">{data_bonita}</span>', unsafe_allow_html=True)
 
-    st.stop()  # não mostra o resto (a tela Início) nesta página
+            with c2.container(key=f"nic_ed_{n['id']}"):
+                with st.popover("\u200b", icon=":material/edit:"):
+                    editado = st.text_area("Editar", n["texto"], key=f"ed_{n['id']}",
+                                           label_visibility="collapsed")
+                    with st.container(key=f"seg_cornota_{n['id']}"):
+                        cor_atual = nome_da_cor.get(n.get("cor"), "Destaque")
+                        nova_cor_n = st.pills("Cor", list(CORES_NOTA), default=cor_atual,
+                                              key=f"pc_{n['id']}",
+                                              label_visibility="collapsed") or "Destaque"
+                    if st.button("Salvar", key=f"se_{n['id']}", type="primary",
+                                 width="stretch") and editado.strip():
+                        db.atualizar_anotacao(n["id"], editado.strip(), n["area_id"],
+                                              CORES_NOTA[nova_cor_n])
+                        st.rerun()
+
+            with c3.container(key=f"nic_rm_{n['id']}"):
+                if st.button("\u200b", icon=":material/delete:", key=f"ap_{n['id']}",
+                             help="Excluir"):
+                    db.apagar_anotacao(n["id"])
+                    st.rerun()
+
+            st.markdown(f'<p class="n-texto">{_html.escape(n["texto"])}</p>',
+                        unsafe_allow_html=True)
+
+    st.stop()
 
 # ---------------- PÁGINA: ROTINAS ----------------
 if pagina == "rotinas":
@@ -836,7 +882,9 @@ if pagina == "evolucao":
     
 # ---------------- PÁGINA: HISTÓRICO ----------------
 if pagina == "historico":
-    st.markdown("## 📜 Histórico")
+    st.markdown('<div class="pg-titulo">Histórico</div>'
+                '<div class="pg-sub">Metas concluídas e expiradas.</div>',
+                unsafe_allow_html=True)
 
     expiradas_lista = [t for t in todas if t["status"] == "expirada"]
     xp_ganho = sum(xp_da_tarefa(t["esforco"]) for t in concluidas)
@@ -844,21 +892,24 @@ if pagina == "historico":
     finalizadas = len(concluidas) + len(expiradas_lista)
     taxa = int(100 * len(concluidas) / finalizadas) if finalizadas else 0
 
-    with st.container(key="card_resumo"):
-        m1, m2, m3, m4, m5 = st.columns(5)
-        m1.metric("Concluídas", len(concluidas))
-        m2.metric("Expiradas", len(expiradas_lista))
-        m3.metric("XP ganho", xp_ganho)
-        m4.metric("XP perdido", xp_perdido_total)
-        m5.metric("Conclusão", f"{taxa}%")
-
-    f1, f2 = st.columns([2, 2])
-    filtro_status = f1.radio(
-        "Mostrar", ["Todas", "Concluídas", "Expiradas"],
-        horizontal=True, label_visibility="collapsed",
+    resumo = [("Concluídas", len(concluidas)), ("Expiradas", len(expiradas_lista)),
+              ("XP ganho", xp_ganho), ("XP perdido", xp_perdido_total),
+              ("Taxa de conclusão", f"{taxa}%")]
+    st.markdown(
+        '<div class="hist-grid">' + "".join(
+            f'<div class="hist-kpi"><div class="kpi-rot">{r}</div>'
+            f'<div class="kpi-val">{v}</div></div>' for r, v in resumo
+        ) + '</div>',
+        unsafe_allow_html=True,
     )
-    busca_h = f2.text_input("Buscar", placeholder="🔎 Buscar meta...",
-                            label_visibility="collapsed")
+
+    with st.container(key="seg_hist"):
+        filtro_status = st.segmented_control(
+            "Mostrar", ["Todas", "Concluídas", "Expiradas"], default="Todas",
+            key="hist_filtro", label_visibility="collapsed") or "Todas"
+    with st.container(key="busca_hist"):
+        busca_h = st.text_input("Buscar", placeholder="Buscar meta...",
+                                label_visibility="collapsed")
 
     itens = []
     if filtro_status in ("Todas", "Concluídas"):
@@ -876,49 +927,48 @@ if pagina == "historico":
     def formatar(d):
         try:
             return date.fromisoformat(d).strftime("%d/%m/%Y")
-        except ValueError:
+        except (ValueError, TypeError):
             return d or "—"
 
     itens.sort(key=data_do_item, reverse=True)
     LIMITE = 50
 
     if not itens:
-        st.markdown('<div class="tarefa-feita" style="text-decoration:none">'
-                    "Nada por aqui ainda.</div>", unsafe_allow_html=True)
+        st.markdown('<div class="m-leg" style="margin-top:1rem">Nada por aqui ainda.</div>',
+                    unsafe_allow_html=True)
 
     for t in itens[:LIMITE]:
         feita = t["status"] == "concluída"
+        ic = icone("check", cor, 20) if feita else icone("relogio", "#A0A0A0", 20)
+        legenda = (f"concluída em {formatar(t['data_conclusao'])}" if feita
+                   else f"prazo era {formatar(t['data_prevista'])}")
+        pilula = (f'<span class="xp-pilula">+{xp_da_tarefa(t["esforco"])} XP</span>' if feita
+                  else f'<span class="xp-pilula-off">−{t["xp_perdido"] or 0} XP</span>')
         with st.container(key=f"card_h_{t['id']}"):
-            c1, c2, c3, c4 = st.columns([0.5, 5, 1.6, 1.4], vertical_alignment="center")
-            c1.markdown("✅" if feita else "⏰")
-            c2.markdown(
-                f'<span class="tarefa">{t["titulo"]}</span><br>'
-                f'<span style="color:#A0A0A0; font-size:0.78rem">'
-                f'{"concluída em " + formatar(t["data_conclusao"]) if feita else "prazo era " + formatar(t["data_prevista"])}'
-                f"</span>",
-                unsafe_allow_html=True,
-            )
-            if feita:
-                c3.markdown(f'<span class="xp-tag">+{xp_da_tarefa(t["esforco"])} XP</span>',
-                            unsafe_allow_html=True)
-            else:
-                c3.markdown(f'<span class="xp-tag" style="color:#A0A0A0">'
-                            f'−{t["xp_perdido"] or 0} XP</span>', unsafe_allow_html=True)
-            with c4.popover("↩️ Reativar"):
-                novo_prazo = st.date_input(
-                    "Novo prazo", value=hoje_d, min_value=hoje_d,
-                    format="DD/MM/YYYY", key=f"np_{t['id']}",
-                )
-                if st.button("Reativar meta", key=f"rv_{t['id']}", type="primary"):
-                    db.reativar_tarefa(t["id"], str(novo_prazo))
-                    st.session_state["msg"] = "Meta de volta ao Início ↩️"
-                    st.rerun()
+            c1, c2, c3 = st.columns([5, 1.6, 0.9], vertical_alignment="center")
+            c1.markdown(
+                f'<div class="h-linha"><div class="h-ic">{ic}</div><div>'
+                f'<div class="h-nome">{t["titulo"]}</div>'
+                f'<div class="h-data">{legenda}</div></div></div>',
+                unsafe_allow_html=True)
+            c2.markdown(pilula, unsafe_allow_html=True)
+            with c3.container(key=f"hist_ic_{t['id']}"):
+                with st.popover("\u200b", icon=":material/undo:"):
+                    st.caption("Reabrir esta meta")
+                    novo_prazo = st.date_input(
+                        "Novo prazo", value=hoje_d, min_value=hoje_d,
+                        format="DD/MM/YYYY", key=f"np_{t['id']}")
+                    if st.button("Reabrir", key=f"rv_{t['id']}", type="primary",
+                                 width="stretch"):
+                        db.reativar_tarefa(t["id"], str(novo_prazo))
+                        st.session_state["msg"] = "Meta de volta ao Início"
+                        st.rerun()
 
     if len(itens) > LIMITE:
         st.caption(f"Mostrando as {LIMITE} mais recentes de {len(itens)}. "
                    "Use a busca para achar as outras.")
 
-    st.stop()  # não mostra a tela Início nesta página
+    st.stop()
 
 # ---------------- TOPO: XP, NÍVEL, STREAK ----------------
 @st.dialog("Prêmios e níveis")
