@@ -1,3 +1,4 @@
+import secrets
 import hashlib
 import hmac
 import os
@@ -34,3 +35,12 @@ def validar_cadastro(login, senha, senha2):
     if senha != senha2:
         return "As senhas não são iguais."
     return None
+
+def gerar_token():
+    """Código aleatório que fica guardado no navegador."""
+    return secrets.token_urlsafe(32)
+
+
+def hash_token(token):
+    """No banco guardamos só o hash do código, nunca o código."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
