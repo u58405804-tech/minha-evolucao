@@ -17,7 +17,7 @@ db.criar_tabela_recorrentes()
 from pathlib import Path
 
 st.set_page_config(
-    page_title="Minha Evolução",
+    page_title="Fokus",
     page_icon=str(Path(__file__).parent / "icone.png"),
     layout="wide",
 )
@@ -46,15 +46,40 @@ if "splash_visto" not in st.session_state:
         f"""<div style="position:fixed;inset:0;background:#0D0D0D;z-index:9999999;
         display:flex;flex-direction:column;align-items:center;justify-content:center;">
         <img src="data:image/png;base64,{_img}" style="width:170px;height:170px;border-radius:36px;">
-        <div style="color:#F5F5F5;margin-top:1.2rem;font-weight:600;font-size:1.1rem;">Minha Evolução</div>
+        <div style="color:#F5F5F5;margin-top:1.2rem;font-weight:600;font-size:1.1rem;">Fokus</div>
         </div>""",
         unsafe_allow_html=True,
     )
     time.sleep(2)
     _splash.empty()
-    
+
+# ---------------- MANTER CONECTADO ----------------
+COOKIE = "me_token"
+
+
+def iniciar_sessao(uid, lembrar):
+    st.session_state["usuario_id"] = uid
+    if lembrar:
+        token = auth.gerar_token()
+        db.criar_sessao(uid, auth.hash_token(token))
+        st.session_state["_gravar_cookie"] = token
+        st.session_state["_token_atual"] = token
+
+
+if "usuario_id" not in st.session_state:
+    _tk = st.context.cookies.get(COOKIE)
+    if _tk:
+        _uid_cookie = db.buscar_sessao(auth.hash_token(_tk))
+        if _uid_cookie:
+            st.session_state["usuario_id"] = _uid_cookie
+
 # ---------------- LOGIN E CADASTRO ----------------
 if "usuario_id" not in st.session_state:
+    if st.session_state.pop("_limpar_cookie", False):
+        components.html(
+            '<script>window.parent.document.cookie = "me_token=; max-age=0; path=/; SameSite=Lax; Secure";</script>',
+            height=0,
+        )
     st.markdown(
         """
         <style>
@@ -70,19 +95,26 @@ if "usuario_id" not in st.session_state:
         """,
         unsafe_allow_html=True,
     )
-    _, centro, _ = st.columns([1, 1.6, 1])
+    _espaco = st.empty()
+    with _espaco.container():
+        _, centro, _ = st.columns([1, 1.6, 1])
     with centro:
-        st.markdown("## 🔥 Minha Evolução")
+        st.markdown("## Fokus")
         aba_entrar, aba_criar = st.tabs(["Entrar", "Criar conta"])
 
         with aba_entrar:
             with st.form("form_login"):
                 login = st.text_input("Usuário")
                 senha = st.text_input("Senha", type="password")
+                lembrar = st.checkbox("Manter conectado", value=True)
                 if st.form_submit_button("Entrar", type="primary"):
                     u = db.buscar_usuario(login.strip().lower())
                     if u and auth.verificar_senha(senha, u["senha_hash"]):
-                        st.session_state["usuario_id"] = u["id"]
+                        iniciar_sessao(u["id"], lembrar)
+                    if u and auth.verificar_senha(senha, u["senha_hash"]):
+                        _espaco.empty()
+                        iniciar_sessao(u["id"], lembrar)
+                        st.rerun()
                         st.rerun()
                     else:
                         st.error("Usuário ou senha incorretos.")
@@ -110,6 +142,13 @@ if "usuario_id" not in st.session_state:
                                          nome_exibicao.strip() or novo_login)
                         st.rerun()
     st.stop()  # sem login, nada abaixo é executado
+
+if "_gravar_cookie" in st.session_state:
+    _t = st.session_state.pop("_gravar_cookie")
+    components.html(
+        f'<script>window.parent.document.cookie = "{COOKIE}={_t}; max-age=2592000; path=/; SameSite=Lax; Secure";</script>',
+        height=0,
+    )
 
 # ---------------- TEMAS E CONFIGURAÇÃO ----------------
 TEMAS = {
@@ -311,6 +350,7 @@ button[data-testid="stBaseButton-primaryFormSubmit"]:hover { filter: brightness(
 [class*="st-key-nic_"] button:hover { color: %COR% !important; }
 [class*="st-key-seg_cornota"] button { background: %BG% !important; border: 1px solid %BORDA% !important; color: #A0A0A0 !important; border-radius: 999px !important; padding: 2px 12px !important; min-height: 2rem !important; font-size: 0.78rem !important; }
 [class*="st-key-seg_cornota"] button[kind="pillsActive"], [class*="st-key-seg_cornota"] button[data-testid="stBaseButton-pillsActive"] { border-color: %COR% !important; color: %COR% !important; }
+[data-stale="true"] { opacity: 1 !important; transition: none !important; }
 </style>
 """
 CSS = (
@@ -544,7 +584,11 @@ with st.sidebar:
             st.rerun()
 
     if st.button("Sair", width="stretch"):
+        _tk = st.session_state.get("_token_atual") or st.context.cookies.get(COOKIE)
+        if _tk:
+            db.apagar_sessao(auth.hash_token(_tk))
         st.session_state.clear()
+        st.session_state["_limpar_cookie"] = True
         st.rerun()
 
 # ---------------- CABEÇALHO MOBILE ----------------
