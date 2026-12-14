@@ -131,6 +131,11 @@ def _criar_uma_vez():
             ultima_geracao TEXT,
             usuario_id INTEGER NOT NULL)""",
         "ALTER TABLE anotacoes ADD COLUMN IF NOT EXISTS cor TEXT",
+         """CREATE TABLE IF NOT EXISTS sessoes (
+            id SERIAL PRIMARY KEY,
+            usuario_id INTEGER NOT NULL,
+            token_hash TEXT NOT NULL UNIQUE,
+            expira_em TIMESTAMP NOT NULL)""",
         "CREATE INDEX IF NOT EXISTS i_tarefas_u ON tarefas (usuario_id, status)",
         "CREATE INDEX IF NOT EXISTS i_notas_u ON anotacoes (usuario_id)",
     ]
@@ -423,3 +428,26 @@ def marcar_gerada(rid, hoje):
         "UPDATE recorrentes SET ultima_geracao = %s WHERE id = %s AND usuario_id = %s",
         (hoje, rid, _uid()),
     )
+
+# ---------- SESSÕES (MANTER CONECTADO) ----------
+
+def criar_sessao(uid, token_hash, dias=30):
+    _run("DELETE FROM sessoes WHERE expira_em < NOW()")  # limpa as vencidas
+    _run(
+        "INSERT INTO sessoes (usuario_id, token_hash, expira_em) "
+        "VALUES (%s, %s, NOW() + (%s * INTERVAL '1 day'))",
+        (uid, token_hash, dias),
+    )
+
+
+def buscar_sessao(token_hash):
+    """Devolve o id do usuário se o código existe e não venceu."""
+    r = _run(
+        "SELECT usuario_id FROM sessoes WHERE token_hash = %s AND expira_em > NOW()",
+        (token_hash,), "one",
+    )
+    return r["usuario_id"] if r else None
+
+
+def apagar_sessao(token_hash):
+    _run("DELETE FROM sessoes WHERE token_hash = %s", (token_hash,))
