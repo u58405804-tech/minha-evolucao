@@ -1,8 +1,8 @@
-import secrets
 import hashlib
 import hmac
 import os
 import re
+import secrets
 
 ITERACOES = 200_000
 
